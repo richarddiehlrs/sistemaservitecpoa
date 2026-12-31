@@ -242,25 +242,6 @@ export async function notificarClienteAusente(opts: {
   });
 }
 
-export async function notificarDespesaCampo(opts: {
-  lancamentoId?: string;
-  valor: number;
-  descricao: string;
-  tecnicoNome: string;
-}) {
-  const { formatCurrency } = await import("@/lib/format");
-
-  await notificarAdminsAtendentes({
-    tipo: "despesa_campo",
-    titulo: "Despesa de campo pendente",
-    mensagem: `${opts.tecnicoNome}: ${opts.descricao} — ${formatCurrency(opts.valor)}`,
-    url: "/financeiro?origem=campo",
-    prioridade: "normal",
-    ref_tipo: "lancamento",
-    ref_id: opts.lancamentoId,
-  });
-}
-
 export async function notificarReaprovacaoOrcamento(opts: {
   osId: string;
   numero: number;

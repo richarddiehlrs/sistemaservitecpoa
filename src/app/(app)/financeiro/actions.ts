@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requirePermissao } from "@/lib/auth-guard";
 import { hojeYmdLocal, parseNumForm, ymdLocal } from "@/lib/format";
-import { saldoEmAberto } from "@/lib/financeiro";
 import { safeAction, type ActionResult } from "@/lib/action-result";
 import { registrarPagamentoLancamento } from "./pagamentos-actions";
 
@@ -100,31 +99,6 @@ export async function criarLancamento(formData: FormData): Promise<ActionResult>
 export async function registrarPagamento(formData: FormData): Promise<ActionResult> {
   await requirePermissao("financeiro");
   return registrarPagamentoLancamento(formData);
-}
-
-export async function marcarPago(id: string): Promise<ActionResult> {
-  return safeAction(async () => {
-    await requirePermissao("financeiro");
-    const supabase = await createClient();
-    const { data: l } = await supabase
-      .from("lancamentos_financeiros")
-      .select("valor, valor_pago, juros, multa, os_id, forma_pagamento")
-      .eq("id", id)
-      .single();
-    if (!l) throw new Error("Lançamento não encontrado.");
-    const saldo = saldoEmAberto(l);
-    if (saldo <= 0) return;
-    const { error } = await supabase.from("os_pagamentos").insert({
-      lancamento_id: id,
-      os_id: l.os_id,
-      tipo: l.os_id ? "saldo" : "baixa",
-      valor: saldo,
-      data_pagamento: hojeYmdLocal(),
-      forma_pagamento: l.forma_pagamento,
-    });
-    if (error) throw new Error(error.message);
-    revalidarFinanceiro();
-  });
 }
 
 /**

@@ -25,6 +25,22 @@ const os: OsBase[] = [
 ];
 
 describe("calcularDre", () => {
+  it("custo de retorno em garantia desconta do lucro", () => {
+    const dre = calcularDre(
+      [
+        l({ tipo: "receita", valor: 1000, os_id: "os1", grupo: "receita_servico" }),
+        l({ valor: 150, os_id: "os3", grupo: "custo_garantia", descricao: "Peça do retorno" }),
+      ],
+      os,
+      [],
+      "2026-11-01",
+      "2026-11-30"
+    );
+    expect(dre.custoGarantia).toBe(150);
+    expect(dre.custos).toBe(150);
+    expect(dre.lucroLiquido).toBe(850);
+  });
+
   it("receita e custo da OS entram na conclusão; OS não concluída fica de fora", () => {
     const dre = calcularDre(
       [

@@ -20,6 +20,7 @@ export type GrupoDre =
   | "impostos"
   | "custo_pecas"
   | "custo_servico"
+  | "custo_garantia"
   | "despesa_operacional"
   | "despesa_administrativa"
   | "despesa_financeira";
@@ -59,6 +60,7 @@ export type Dre = {
   receitaLiquida: number;
   custoPecas: number;
   custoServico: number;
+  custoGarantia: number;
   custos: number;
   lucroBruto: number;
   despesaOperacional: number;
@@ -130,6 +132,7 @@ export function calcularDre(
     impostos: 0,
     custo_pecas: 0,
     custo_servico: 0,
+    custo_garantia: 0,
     despesa_operacional: 0,
     despesa_administrativa: 0,
     despesa_financeira: 0,
@@ -184,7 +187,8 @@ export function calcularDre(
   const receitaLiquida = r2(receitaBruta - impostos);
   const custoPecas = r2(soma.custo_pecas);
   const custoServico = r2(soma.custo_servico);
-  const custos = r2(custoPecas + custoServico);
+  const custoGarantia = r2(soma.custo_garantia);
+  const custos = r2(custoPecas + custoServico + custoGarantia);
   const lucroBruto = r2(receitaLiquida - custos);
   const despesaOperacional = r2(soma.despesa_operacional);
   const despesaAdministrativa = r2(soma.despesa_administrativa);
@@ -207,6 +211,7 @@ export function calcularDre(
     receitaLiquida,
     custoPecas,
     custoServico,
+    custoGarantia,
     custos,
     lucroBruto,
     despesaOperacional,

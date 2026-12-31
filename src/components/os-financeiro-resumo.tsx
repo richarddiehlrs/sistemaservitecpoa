@@ -1,37 +1,4 @@
-import { formatCurrency, formatDateTime } from "@/lib/format";
-import { LABEL_TIPO_PAGAMENTO, type OsPagamentoRow } from "@/lib/os-pagamentos";
-
-export function OsPagamentosHistorico({ pagamentos }: { pagamentos: OsPagamentoRow[] }) {
-  if (!pagamentos.length) return null;
-
-  const total = pagamentos.reduce((s, p) => s + Number(p.valor), 0);
-
-  return (
-    <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50/80 p-3">
-      <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-        Pagamentos recebidos
-      </h4>
-      <ul className="space-y-2">
-        {pagamentos.map((p) => (
-          <li key={p.id} className="flex items-start justify-between gap-2 text-sm">
-            <div>
-              <p className="font-medium text-slate-800">{LABEL_TIPO_PAGAMENTO[p.tipo]}</p>
-              <p className="text-xs text-slate-500">
-                {formatDateTime(p.created_at)}
-                {p.forma_pagamento ? ` • ${p.forma_pagamento}` : ""}
-              </p>
-              {p.observacao && <p className="text-xs text-slate-400">{p.observacao}</p>}
-            </div>
-            <span className="shrink-0 font-semibold text-green-700">{formatCurrency(Number(p.valor))}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-2 border-t border-slate-200 pt-2 text-xs text-slate-600">
-        Total recebido (histórico): <strong>{formatCurrency(total)}</strong>
-      </p>
-    </div>
-  );
-}
+import { formatCurrency } from "@/lib/format";
 
 export function OsFinanceiroResumo({
   totalCliente,
