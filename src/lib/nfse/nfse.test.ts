@@ -8,7 +8,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { NfseConfig } from "@/types/database";
 import { abrirCertificado, chaveCriptografiaOk, assinarXml, cifrarCertificado, conferirCertificado, decifrarCertificado, type CertificadoA1 } from "./certificado";
 import { ClienteSefin, enderecoSefin } from "./cliente";
-import { idDps, montarCancelamento, montarDps, pendenciasFiscais } from "./dps";
+import { extractText, getDocumentProxy } from "unpdf";
+import { gerarDanfse } from "./danfse";
+import { idDps, montarCancelamento, montarDps, pendenciasFiscais, type Tomador } from "./dps";
 import { motivoSemConfig } from "./servidor";
 import { descricaoSugerida, valorServicosOs } from "./valor";
 
@@ -228,6 +230,49 @@ describe("conversa com a Receita (servidor de mentira com certificado dos dois l
   it("teste nunca aponta para o endereço de produção", () => {
     expect(enderecoSefin("homologacao", "1.01")).toContain("producaorestrita");
     expect(enderecoSefin("homologacao", "1.02")).toContain("producaorestrita");
+  });
+});
+
+describe("PDF da nota", () => {
+  const nfse = (tomador: Tomador | null, descricao = base.descricao) => {
+    const dps = montarDps({
+      ...base,
+      descricao,
+      tomador,
+      config: { ...config, versao_leiaute: "1.02", c_nbs: "120018100" },
+    }).xml.replace(/^<\?xml[^>]*>/, "");
+    return `<?xml version="1.0" encoding="utf-8"?><NFSe versao="1.02"><infNFSe Id="NFS${CHAVE}"><xLocEmi>Porto Alegre</xLocEmi><xLocPrestacao>Porto Alegre</xLocPrestacao><nNFSe>29</nNFSe><cLocIncid>4314902</cLocIncid><xLocIncid>Porto Alegre</xLocIncid><xTribNac>Conserto</xTribNac><ambGer>2</ambGer><cStat>100</cStat><dhProc>2026-12-31T23:30:00-03:00</dhProc><emit><CNPJ>${CNPJ}</CNPJ><xNome>EMPRESA LTDA</xNome><enderNac><xLgr>RUA B</xLgr><nro>1</nro><xBairro>CENTRO</xBairro><cMun>4314902</cMun><UF>RS</UF><CEP>90010000</CEP></enderNac></emit><valores><vLiq>350.00</vLiq></valores>${dps}</infNFSe></NFSe>`;
+  };
+  const maria: Tomador = {
+    documento: "52998224725", nome: "Maria & José", fone: "51999990000", email: "m@x.com",
+    endereco: { codigoMunicipio: "4304606", cep: "92010000", logradouro: "Rua A", numero: "10", bairro: "Centro" },
+  };
+  const ler = async (pdf: Uint8Array) => {
+    const r = await extractText(await getDocumentProxy(new Uint8Array(pdf)), { mergePages: true });
+    return { paginas: r.totalPages, texto: r.text.replace(/\s+/g, " ") };
+  };
+
+  it("mostra os dados da nota e do cliente", async () => {
+    const { paginas, texto } = await ler(await gerarDanfse({ xml: nfse(maria), cidadeTomador: "Canoas / RS" }));
+    expect(paginas).toBe(1);
+    for (const t of [
+      CHAVE, "31/12/2026 23:30:00", "Maria & José", "529.982.247-25", "Canoas / RS", "R$ 350,00", "14.01.01",
+      "1.2001.81.00", "<Brastemp> & teste", "Simples Nacional: 6,00%", "SEM VALIDADE JURÍDICA",
+    ])
+      expect(texto).toContain(t);
+    expect(texto).not.toContain("CANCELADA");
+  });
+  it("marca a cancelada e aceita nota sem cliente", async () => {
+    const { texto } = await ler(await gerarDanfse({ xml: nfse(null), cancelada: true }));
+    expect(texto).toContain("CANCELADA");
+    expect(texto).toContain("TOMADOR/ADQUIRENTE DA OPERAÇÃO NÃO IDENTIFICADO");
+  });
+  it("descrição enorme e com emoji cabe em uma página", async () => {
+    const { paginas, texto } = await ler(
+      await gerarDanfse({ xml: nfse(maria, `Troca ✅ da placa\n${"palavra ".repeat(240)}`) })
+    );
+    expect(paginas).toBe(1);
+    expect(texto).toContain("INFORMAÇÕES COMPLEMENTARES");
   });
 });
 

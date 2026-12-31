@@ -3,7 +3,6 @@ import { requireProfile } from "@/lib/auth-guard";
 import { temPermissao } from "@/lib/permissoes";
 import { formatNumeroOS, onlyDigits } from "@/lib/format";
 import { hojeBrasilia } from "@/lib/nfse/dps";
-import { linkConsultaPublica } from "@/lib/nfse/cliente";
 import { descricaoSugerida, valorServicosOs } from "@/lib/nfse/valor";
 import { linkWhatsApp } from "@/lib/whatsapp";
 import { NotaFiscalPainel } from "@/components/nota-fiscal-painel";
@@ -39,6 +38,7 @@ export async function NotaFiscalOs({
     .filter((n) => n.ambiente === config.ambiente && n.status === "autorizada")
     .reduce((s, n) => s + Number(n.valor), 0);
   const hoje = hojeBrasilia();
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "");
   const conclusao = os.data_conclusao ? hojeBrasilia(new Date(os.data_conclusao)) : hoje;
 
   return (
@@ -56,17 +56,17 @@ export async function NotaFiscalOs({
       cancelada={os.status === "cancelada"}
       ehAdmin={profile.papel === "admin"}
       notas={notas.map((n) => {
-        const link = n.chave_acesso ? linkConsultaPublica(n.ambiente, n.chave_acesso) : null;
+        // Abre o PDF direto: a consulta da Receita pede a chave e confunde o cliente.
+        const link = siteUrl && n.chave_acesso ? `${siteUrl}/os/${os.aprovacao_token}/nota/${n.id}` : null;
         return {
           ...n,
           valor: Number(n.valor),
-          link,
           // Nota de teste não vale nada: não oferece envio ao cliente.
           whatsapp:
             link && n.status === "autorizada" && n.ambiente === "producao"
               ? linkWhatsApp(
                   cliente?.telefone,
-                  `Olá! Aqui é da *${empresa}*. Segue a nota fiscal de serviço da ${formatNumeroOS(os.numero)}:\n${link}`
+                  `Olá! Aqui é da *${empresa}*. Segue a nota fiscal de serviço da ${formatNumeroOS(os.numero)}, em PDF:\n${link}`
                 )
               : null,
         };
