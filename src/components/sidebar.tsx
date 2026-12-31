@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Target,
   LayoutDashboard,
+  Home,
   Users,
   Wrench,
   DollarSign,
@@ -36,8 +37,11 @@ type NavItem = {
 
 const GRUPOS: { titulo: string; itens: NavItem[] }[] = [
   {
-    titulo: "Campo",
-    itens: [{ href: "/campo", label: "Campo", icon: MapPin, perms: ["despesas_campo", "campo_central"] }],
+    titulo: "Dia a dia",
+    itens: [
+      { href: "/inicio", label: "Início", icon: Home },
+      { href: "/campo", label: "Campo", icon: MapPin, perms: ["despesas_campo", "campo_central"] },
+    ],
   },
   {
     titulo: "Operação",
@@ -92,7 +96,7 @@ export function Sidebar({
   return (
     <aside
       className={cn(
-        "flex h-screen flex-col bg-gradient-to-b from-slate-900 to-slate-950 text-slate-300 transition-[width] duration-200",
+        "flex h-[100dvh] flex-col bg-gradient-to-b from-slate-900 to-slate-950 text-slate-300 transition-[width] duration-200",
         collapsed ? "w-[76px]" : "w-64"
       )}
     >
@@ -162,7 +166,7 @@ export function Sidebar({
         })}
       </nav>
 
-      <div className="border-t border-white/10 p-3">
+      <div className="border-t border-white/10 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         {!collapsed && (
           <div className="mb-2 flex items-center gap-3 rounded-lg px-2 py-2">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-xs font-bold text-white ring-1 ring-white/15">

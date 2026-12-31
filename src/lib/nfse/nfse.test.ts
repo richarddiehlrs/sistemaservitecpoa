@@ -110,7 +110,8 @@ describe("ordem dos campos do leiaute oficial", () => {
 describe("certificado", () => {
   it("abre o arquivo e lê o CNPJ; senha errada dá aviso claro", () => {
     expect(cert.cnpj).toBe(CNPJ);
-    expect(() => abrirCertificado(arquivo.pfx, "errada")).toThrow(/senha/);
+    expect(() => abrirCertificado(arquivo.pfx, "errada")).toThrow(/senha do certificado está errada/);
+    expect(() => abrirCertificado(Buffer.from("-----BEGIN CERTIFICATE-----"), "x")).toThrow(/não é um certificado A1/);
     expect(() => conferirCertificado(cert, CNPJ)).not.toThrow();
     expect(() => conferirCertificado(cert, "99888777000100")).toThrow(/diferente/);
     expect(() => conferirCertificado(cert, CNPJ, new Date("2099-01-01"))).toThrow(/vencido/);

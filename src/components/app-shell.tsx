@@ -3,7 +3,8 @@
 import { Suspense, useEffect, useState } from "react";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
-import { CampoNavMobile } from "./campo-nav-mobile";
+import { NavMobile } from "./nav-mobile";
+import { AberturaApp } from "./abertura-app";
 import { AtualizacaoTempoReal } from "./atualizacao-tempo-real";
 import { ToastProvider } from "./toast";
 import { RegisterSW } from "./register-sw";
@@ -40,16 +41,14 @@ export function AppShell({
     });
   }
 
-  const papel = (role as Papel) || "tecnico";
-  const ehTecnico = papel === "tecnico";
-
   return (
     <ToastProvider>
       <RegisterSW />
+      <AberturaApp />
       <Suspense fallback={null}>
         <RouteGuard role={(role as Papel) || "tecnico"} />
       </Suspense>
-      <div className="flex h-screen overflow-hidden bg-[#f6f8fb]">
+      <div className="flex h-[100dvh] overflow-hidden bg-[#f6f8fb]">
         {/* Sidebar desktop */}
         <div className="hidden lg:block">
           <Sidebar userEmail={userEmail} role={role} collapsed={collapsed} />
@@ -69,19 +68,18 @@ export function AppShell({
           <Topbar
             collapsed={collapsed}
             onToggleSidebar={toggleCollapsed}
-            onOpenMobile={() => setMobileOpen(true)}
             papel={(role as Papel) || "tecnico"}
             userId={userId}
             userNome={userNome}
           />
           <main className="flex-1 overflow-y-auto">
             <div
-              className={`mx-auto max-w-7xl animate-fade-in-up p-4 sm:p-6 lg:p-8${ehTecnico ? " pb-24 lg:pb-8" : ""}`}
+              className="mx-auto max-w-7xl animate-fade-in-up p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(6rem+env(safe-area-inset-bottom))] lg:p-8 lg:pb-8"
             >
               {children}
             </div>
           </main>
-          {ehTecnico && <CampoNavMobile />}
+          <NavMobile onMais={() => setMobileOpen(true)} maisAberto={mobileOpen} />
           <AtualizacaoTempoReal />
         </div>
       </div>

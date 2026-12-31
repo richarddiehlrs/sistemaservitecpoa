@@ -14,6 +14,7 @@ const PUBLIC_PATHS = [
   "/icone/",
 ];
 const APP_PREFIXES = [
+  "/inicio",
   "/dashboard",
   "/agenda",
   "/ordens",

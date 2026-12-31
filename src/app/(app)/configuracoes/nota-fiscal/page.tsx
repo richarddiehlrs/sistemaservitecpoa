@@ -1,5 +1,6 @@
 import { PageHeader } from "@/components/ui";
 import { ActionForm } from "@/components/use-action";
+import { CertificadoForm } from "@/components/certificado-form";
 import { ConfirmButton } from "@/components/confirm-button";
 import { GerarChave } from "@/components/gerar-chave";
 import { requirePermissao } from "@/lib/auth-guard";
@@ -80,27 +81,7 @@ export default async function NotaFiscalConfigPage() {
                 </ConfirmButton>
               </div>
             )}
-            <ActionForm
-              action={enviarCertificado}
-              successMsg="Certificado guardado."
-              resetOnSuccess
-              className="grid gap-3 sm:grid-cols-2"
-            >
-              <div>
-                <label className="label" htmlFor="certificado">Arquivo (.pfx ou .p12)</label>
-                <input id="certificado" name="certificado" type="file" required className="input" />
-              </div>
-              <div>
-                <label className="label" htmlFor="senha">Senha do certificado</label>
-                <input id="senha" name="senha" type="password" autoComplete="off" required className="input" />
-              </div>
-              <div className="sm:col-span-2">
-                <button className="btn-primary">{cert ? "Trocar certificado" : "Enviar certificado"}</button>
-                <p className="mt-2 text-xs text-slate-500">
-                  O arquivo e a senha ficam criptografados e nunca aparecem na tela de novo.
-                </p>
-              </div>
-            </ActionForm>
+            <CertificadoForm action={enviarCertificado} rotulo={cert ? "Trocar certificado" : "Enviar certificado"} />
           </>
         )}
       </div>
