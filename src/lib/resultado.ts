@@ -20,6 +20,7 @@ export type GrupoDre =
   | "impostos"
   | "custo_pecas"
   | "custo_servico"
+  | "custo_garantia"
   | "despesa_operacional"
   | "despesa_administrativa"
   | "despesa_financeira";
@@ -50,15 +51,20 @@ export type TaxaBase = { data: string; valor: number };
 
 export type LinhaCategoria = { categoria: string; grupo: GrupoDre; valor: number };
 
+export type ResultadoOs = { osId: string; numero: number; custo: number; real: boolean; receita: number };
+
 export type Dre = {
   receitaServico: number;
   receitaPecas: number;
   outrasReceitas: number;
+  /** "Serviços concluídos" em todas as telas: mão de obra e peças, sem recebimentos avulsos. */
+  servicos: number;
   receitaBruta: number;
   impostos: number;
   receitaLiquida: number;
   custoPecas: number;
   custoServico: number;
+  custoGarantia: number;
   custos: number;
   lucroBruto: number;
   despesaOperacional: number;
@@ -75,7 +81,9 @@ export type Dre = {
   despesasCampo: number;
   porCategoria: LinhaCategoria[];
   /** OS com custo de peças: real (campo) ou orçado. */
-  custoPorOs: { osId: string; numero: number; custo: number; real: boolean; receita: number }[];
+  custoPorOs: ResultadoOs[];
+  /** Todas as OS do período com receita ou custo de peças. */
+  porOs: ResultadoOs[];
 };
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -130,6 +138,7 @@ export function calcularDre(
     impostos: 0,
     custo_pecas: 0,
     custo_servico: 0,
+    custo_garantia: 0,
     despesa_operacional: 0,
     despesa_administrativa: 0,
     despesa_financeira: 0,
@@ -179,12 +188,14 @@ export function calcularDre(
   const receitaServico = r2(soma.receita_servico);
   const receitaPecas = r2(soma.receita_pecas);
   const outrasReceitas = r2(soma.outras_receitas);
-  const receitaBruta = r2(receitaServico + receitaPecas + outrasReceitas);
+  const servicos = r2(receitaServico + receitaPecas);
+  const receitaBruta = r2(servicos + outrasReceitas);
   const impostos = r2(soma.impostos);
   const receitaLiquida = r2(receitaBruta - impostos);
   const custoPecas = r2(soma.custo_pecas);
   const custoServico = r2(soma.custo_servico);
-  const custos = r2(custoPecas + custoServico);
+  const custoGarantia = r2(soma.custo_garantia);
+  const custos = r2(custoPecas + custoServico + custoGarantia);
   const lucroBruto = r2(receitaLiquida - custos);
   const despesaOperacional = r2(soma.despesa_operacional);
   const despesaAdministrativa = r2(soma.despesa_administrativa);
@@ -193,20 +204,22 @@ export function calcularDre(
   const lucroLiquido = r2(lucroBruto - despesas);
   const pct = (v: number) => (receitaBruta > 0 ? Math.round((v / receitaBruta) * 1000) / 10 : 0);
 
-  const custoPorOs = [...custoOs.entries()]
-    .filter(([, e]) => e.custo > 0)
+  const porOs = [...custoOs.entries()]
     .map(([osId, e]) => ({ osId, numero: os.get(osId)?.numero ?? 0, custo: r2(e.custo), real: e.real, receita: r2(e.receita) }))
-    .sort((a, b) => b.custo - a.custo);
+    .sort((a, b) => b.receita - b.custo - (a.receita - a.custo));
+  const custoPorOs = porOs.filter((o) => o.custo > 0).sort((a, b) => b.custo - a.custo);
 
   return {
     receitaServico,
     receitaPecas,
     outrasReceitas,
+    servicos,
     receitaBruta,
     impostos,
     receitaLiquida,
     custoPecas,
     custoServico,
+    custoGarantia,
     custos,
     lucroBruto,
     despesaOperacional,
@@ -218,11 +231,20 @@ export function calcularDre(
     margemBruta: pct(lucroBruto),
     margemLiquida: pct(lucroLiquido),
     osConcluidas: osComReceita.size,
-    ticketMedio: osComReceita.size ? r2((receitaServico + receitaPecas) / osComReceita.size) : 0,
+    ticketMedio: osComReceita.size ? r2(servicos / osComReceita.size) : 0,
     despesasCampo: r2(despesasCampo),
     porCategoria: [...porCat.values()].map((c) => ({ ...c, valor: r2(c.valor) })).sort((a, b) => b.valor - a.valor),
     custoPorOs,
+    porOs,
   };
+}
+
+/**
+ * Gastos além das peças que alguém lançou (a taxa do cartão é automática, não conta).
+ * Zero = ninguém lançou os gastos do período, então não dá para falar em quanto sobrou.
+ */
+export function gastosLancados(dre: Pick<Dre, "despesas" | "impostos" | "taxasCartao">): number {
+  return Math.max(0, r2(dre.despesas + dre.impostos - dre.taxasCartao));
 }
 
 /** Receita de OS aprovadas e ainda não concluídas (a realizar). */

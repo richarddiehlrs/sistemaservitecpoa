@@ -116,25 +116,28 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 - Impressão completa da página (`/imprimir/portal/[token]`).
 
 ### Financeiro
+Um item só no menu. As telas antigas (DRE, Resultados, Relatórios, Fluxo de caixa e Despesas de campo) continuam no ar por enquanto, em "Telas antigas" no fim de Quanto sobrou.
+
+- **Financeiro** (`/financeiro`): quanto entrou e saiu no mês, meta do mês e contas em aberto.
+- **Lançamentos** (`/financeiro/lancamentos`): tudo, entrou, saiu ou em aberto, com busca em todos os meses, baixa ou encerramento em lote dos vencidos e exportação CSV.
+- **Quanto sobrou** (`/financeiro/resultado`): resultado do mês ou do ano, por mês, gasto, serviço, cliente ou técnico, com planilha para o contador. Sem nenhum gasto lançado no período, a tela não mostra lucro.
 - Lançamentos de receita e despesa, com edição, cancelamento e exclusão. Lançamento com pagamento registrado não pode ser cancelado nem excluído pela tela do financeiro.
 - **Livro de pagamentos:** cada recebimento ou pagamento é uma linha, com data, conta, forma e taxa. O valor pago e a situação do título são calculados a partir dele.
 - Contas a receber e **a pagar** com vencimento, juros, multa e pagamento parcial.
 - **Contas financeiras** (`/financeiro/contas`): banco, maquininha e caixa. A forma de pagamento escolhe a conta.
 - **Conciliação bancária** (`/financeiro/conciliacao`): importa extrato OFX, CSV ou PDF, sugere correspondências e gera relatório mensal para o contador.
 - **Fluxo de caixa** (`/financeiro/fluxo`): realizado e previsto do mês, saldo e próximos meses.
-- **Pendências** (`/financeiro/pendencias`): baixa ou encerramento em lote de títulos vencidos.
 - **Despesas de campo** (`/financeiro/despesas-campo`): por categoria, custo por km e despesas sem comprovante.
-- **Despesas fixas** (`/financeiro/recorrentes`), geradas por mês sem duplicar.
+- **Contas de todo mês** (`/financeiro/recorrentes`), geradas por mês sem duplicar.
 - **Início do controle financeiro:** data de corte em Configurações. Títulos vencidos antes dela não entram em pendências, no "a receber" do dashboard nem no previsto do fluxo.
 - Lançamento automático da OS (receita + custo de peças).
-- Filtro de vencidos e exportação CSV.
 
 ### Resultados, relatórios e DRE
-- **Resultados e metas** (`/resultados`): meta do mês com ritmo e projeção, 12 meses de histórico, gastos por categoria, gastos do técnico e peças por OS.
+- **Resultados e metas** (`/resultados`, tela antiga): meta do mês com ritmo e projeção, 12 meses de histórico, gastos por categoria, gastos do técnico e peças por OS.
 - DRE por mês ou ano (regime de competência). A receita e o custo de peças da OS entram quando o serviço é concluído.
 - Relatórios gerenciais: clientes, lucratividade, comissão por técnico e retornos em garantia.
 - **Produtividade por técnico** (`/relatorios/produtividade`).
-- Dashboard com gráficos e **badges de alerta**, usando a mesma regra de resultado da DRE.
+- **Dashboard** (`/dashboard`): serviços concluídos no mês, últimos 6 meses e o que está em andamento, usando a mesma regra de resultado da DRE.
 
 ### Catálogo, configurações e usuários
 - Catálogo de serviços e peças.
@@ -446,23 +449,25 @@ src/
 | Rota | Descrição |
 |------|-----------|
 | `/inicio` | Tela de abertura: visitas de hoje e o que precisa de você |
-| `/dashboard` | Visão geral e alertas rápidos |
+| `/dashboard` | Serviços concluídos, últimos 6 meses e o que está em andamento |
 | `/painel` | Kanban domicílio + grade oficina |
 | `/ordens` | Lista e gestão de OS |
 | `/escanear` | Abrir OS pelo QR da etiqueta |
 | `/campo` | Painel técnico ou central admin |
 | `/agenda` | Calendário semanal |
 | `/campo/ordens` | Minhas OS, em abas |
-| `/financeiro` | Receitas, despesas, vencidos |
+| `/financeiro` | Entrou, saiu, meta do mês e contas em aberto |
+| `/financeiro/lancamentos` | Lista, busca e baixa em lote |
+| `/financeiro/resultado` | Quanto sobrou, no mês ou no ano |
 | `/financeiro/contas` | Contas e saldos iniciais |
 | `/financeiro/conciliacao` | Extrato bancário e conciliação |
-| `/financeiro/fluxo` | Fluxo de caixa |
-| `/financeiro/pendencias` | Títulos vencidos em lote |
-| `/financeiro/recorrentes` | Despesas fixas |
-| `/financeiro/despesas-campo` | Gastos lançados pelo celular |
-| `/resultados` | Resultados e metas |
-| `/dre` | DRE |
-| `/relatorios` | Relatórios gerenciais e produtividade |
+| `/financeiro/fluxo` | Fluxo de caixa (tela antiga) |
+| `/financeiro/pendencias` | Leva a Lançamentos, em aberto |
+| `/financeiro/recorrentes` | Contas de todo mês |
+| `/financeiro/despesas-campo` | Gastos lançados pelo celular (tela antiga) |
+| `/resultados` | Resultados e metas (tela antiga) |
+| `/dre` | DRE (tela antiga) |
+| `/relatorios` | Relatórios gerenciais e produtividade (tela antiga) |
 | `/manutencao` | Reparar OS, limpar órfãos, encerrar OS antigas |
 | `/configuracoes/alertas` | Preferências de notificações |
 | `/os/[token]` | Portal do cliente (público) |

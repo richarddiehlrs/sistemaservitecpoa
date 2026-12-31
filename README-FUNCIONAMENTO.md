@@ -296,10 +296,10 @@ Usada em: formulário da OS, detalhe, portal, impressão e lançamentos.
 
 | Regime | Base | Onde aparece |
 |--------|------|--------------|
-| **Competência** | Data de conclusão da OS, ou data de competência dos demais lançamentos | DRE, Resultados e metas, faturamento e lucro do Dashboard |
-| **Caixa** | Cada pagamento, na data em que ocorreu | Fluxo de caixa, "Recebido no mês", conciliação |
+| **Competência** | Data de conclusão da OS, ou data de competência dos demais lançamentos | Quanto sobrou, "Serviços concluídos" do Dashboard e do Financeiro, meta do mês, DRE |
+| **Caixa** | Cada pagamento, na data em que ocorreu | "Entrou" e "Saiu" do Financeiro, Fluxo de caixa, conciliação |
 
-Os cards do Financeiro (`/financeiro`) e dos Relatórios (`/relatorios`) usam `metricas-financeiras.ts`, que soma os lançamentos pela data de competência deles. Por isso podem diferir da DRE quando há OS aprovada e ainda não concluída.
+Os cards dos Relatórios (`/relatorios`, tela antiga) usam `metricas-financeiras.ts`, que soma os lançamentos pela data de competência deles. Por isso podem diferir do Quanto sobrou quando há OS aprovada e ainda não concluída.
 
 **Prejuízo (garantia)** = custo dos retornos − receita paga nos retornos (`calcPrejuizoGarantiaPeriodo`).
 
@@ -320,12 +320,14 @@ Cada recebimento ou pagamento é **uma linha**, com ou sem OS: data, valor, taxa
 
 ### 5.5 Resultado e DRE
 
-**Arquivos:** `src/lib/resultado.ts` · `src/lib/resultado-dados.ts` · **Rotas:** `/dre` e `/resultados`
+**Arquivos:** `src/lib/resultado.ts` · `src/lib/resultado-dados.ts` · `src/lib/financeiro-dados.ts` · **Rotas:** `/financeiro/resultado`, `/dashboard` e, por enquanto, `/dre` e `/resultados`
 
-DRE, Resultados e metas e Dashboard usam **a mesma regra**:
+Quanto sobrou, Dashboard, Financeiro, DRE e Resultados usam **a mesma regra**:
 
 - Receita e custo de peças da OS entram na **data de conclusão**. OS com receita e ainda não concluída aparece como "a realizar".
 - Se houver peça comprada em campo ligada à OS, vale o **custo real**, no lugar do custo do orçamento.
+- O **custo de garantia** (retorno sem cobrança) é descontado do resultado.
+- Sem nenhum gasto lançado no período, as telas novas não mostram lucro: pedem os gastos antes.
 - Taxas da maquininha entram como despesa financeira, na data do recebimento.
 - Demais lançamentos entram pela data de competência. Cancelados ficam de fora.
 
@@ -339,7 +341,7 @@ Receita bruta
 (=) Resultado líquido
 ```
 
-**Metas:** definidas por mês em `/resultados`, que mostra quanto falta, quanto falta por dia e a projeção no ritmo atual.
+**Meta do mês:** definida em `/financeiro`, que mostra quanto falta. Conta os serviços concluídos no mês.
 
 ### 5.6 Despesas de campo
 
@@ -378,13 +380,13 @@ Cadastro em `/financeiro/recorrentes`. A geração cria os lançamentos do mês 
 
 Toda conciliação pode ser desfeita.
 
-### 5.10 Pendências e início do controle financeiro
+### 5.10 Contas em aberto e início do controle financeiro
 
-**Arquivos:** `src/lib/corte-financeiro.ts` · `src/app/(app)/financeiro/pendencias/` · migration `0041`
+**Arquivos:** `src/lib/corte-financeiro.ts` · `src/components/pendencias-lista.tsx` · migration `0041`
 
-**Pendências** (`/financeiro/pendencias`) trata em lote os títulos vencidos e os de OS já concluída ou entregue: dar baixa no que já foi pago, ou encerrar o que não será cobrado. Encerrar cancela o título sem pagamento e reduz o parcial ao valor já pago.
+**Em aberto** (`/financeiro/lancamentos?ver=aberto`; o endereço antigo `/financeiro/pendencias` leva para lá) trata em lote os títulos vencidos e os de OS já concluída ou entregue: dar baixa no que já foi pago, ou encerrar o que não será cobrado. Encerrar cancela o título sem pagamento e reduz o parcial ao valor já pago.
 
-**Início do controle financeiro** é uma data em Configurações. Títulos vencidos antes dela não entram em Pendências, no "a receber" do Dashboard nem no previsto e nos vencidos do fluxo. O histórico continua consultável.
+**Início do controle financeiro** é uma data em Configurações. Títulos vencidos antes dela não entram em "Em aberto", no "a receber" nem no previsto e nos vencidos do fluxo. O histórico continua consultável.
 
 **Encerrar OS antigas** (`/manutencao/encerrar-antigas`, só admin) fecha em lote as OS ainda abertas de antes dessa data:
 

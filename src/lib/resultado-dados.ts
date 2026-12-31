@@ -47,7 +47,8 @@ function dataLocal(v: string | null): string | null {
   return v.includes("T") ? ymdNoFuso(new Date(v)) : v.slice(0, 10);
 }
 
-async function paginar<T>(consulta: (de: number, ate: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T[]> {
+/** Lê todas as linhas (o Supabase devolve no máximo 1.000 por consulta). */
+export async function paginar<T>(consulta: (de: number, ate: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T[]> {
   const out: T[] = [];
   for (let de = 0; ; de += PAGINA) {
     const { data, error } = await consulta(de, de + PAGINA - 1);
