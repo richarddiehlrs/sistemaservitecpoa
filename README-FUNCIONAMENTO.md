@@ -67,6 +67,7 @@ A matriz de permissões está em `src/lib/permissoes.ts`. O middleware (`src/mid
 - Financeiro (lançar, pagar, editar) exige permissão `financeiro` (admin e atendente).
 - Técnico pode criar/editar OS, fazer check-in, reagendar visita e lançar despesa de campo, mas não acessa as telas de financeiro nem DRE.
 - Quando o técnico abre uma OS, ele é sempre o responsável.
+- Editar cliente: admin e atendente editam qualquer um; o técnico, só os que têm OS atribuída a ele (migration `0044`). O botão **Editar cliente** na OS volta para a OS ao salvar.
 - Exclusão de OS, exclusão de cliente e manutenção exigem `ordens_excluir` (**só admin**).
 - O banco repete essas regras com RLS: esconder um botão na tela não é a única proteção.
 
@@ -430,7 +431,7 @@ No check-out o técnico também pode registrar a visita paga, o sinal ou o saldo
 Disponível no campo, na agenda e na OS, para visita ainda não finalizada:
 
 1. Escolher o motivo, a nova data (não pode ser no passado) e o turno.
-2. A visita original vira `reagendado`, com o motivo e a nova data.
+2. A visita original vira `reagendado`, com o motivo e a nova data. Fica só como histórico: não entra na agenda do dia da central nem aceita check-in.
 3. Uma nova visita é criada, com o mesmo técnico.
 4. A OS recebe a nova data e uma linha no histórico. Se estava em execução ou com cliente ausente, volta para `em_roteiro`.
 5. Abre a prévia do WhatsApp para avisar o cliente.
@@ -531,7 +532,7 @@ Componente compartilhado: `src/components/os-via-print.tsx`.
 
 ## 11. Banco de dados — migrations
 
-A lista completa, da `0001` à `0043`, está no [README.md](./README.md#configurar-o-supabase). Elas são executadas **à mão** no SQL Editor do Supabase, na ordem; o deploy na Vercel não faz isso.
+A lista completa, da `0001` à `0044`, está no [README.md](./README.md#configurar-o-supabase). Elas são executadas **à mão** no SQL Editor do Supabase, na ordem; o deploy na Vercel não faz isso.
 
 O que deixa de funcionar sem as mais recentes:
 
@@ -544,6 +545,7 @@ O que deixa de funcionar sem as mais recentes:
 | `0041` | Início do controle financeiro e encerramento de OS antigas |
 | `0042` | Atualização automática das telas |
 | `0043` | Reagendamento de visita |
+| `0044` | Técnico editar os clientes das OS dele |
 
 ---
 
@@ -604,4 +606,4 @@ O sistema foi desenhado para assistência técnica real: visita abatida, custo d
 
 ---
 
-*Última revisão: dezembro de 2026, alinhada ao código até a migration 0043. Ao mudar uma regra de negócio ou criar uma migration, atualize este documento na mesma alteração.*
+*Última revisão: dezembro de 2026, alinhada ao código até a migration 0044. Ao mudar uma regra de negócio ou criar uma migration, atualize este documento na mesma alteração.*
