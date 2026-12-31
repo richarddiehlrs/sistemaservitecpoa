@@ -2,9 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Plus, Search, Trash2, UserCheck, X } from "lucide-react";
+import Link from "next/link";
+import { Loader2, Pencil, Plus, Search, Trash2, UserCheck, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { buscarCep } from "@/lib/cep";
+import { hrefEditarCliente } from "@/lib/cliente-edicao";
 import { formatCurrency, formatTelefone, hojeYmdLocal } from "@/lib/format";
 import { OrcamentoResumoCliente } from "@/components/orcamento-resumo-cliente";
 import { calcValorTotalCliente } from "@/lib/os-valores";
@@ -443,7 +445,7 @@ export function OrdemForm({
 
         {modoCliente === "existente" ? (
           cliente ? (
-            <div className="flex items-center justify-between rounded-lg bg-brand-50 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-brand-50 px-4 py-3">
               <div className="flex items-center gap-2">
                 <UserCheck className="h-5 w-5 text-brand-600" />
                 <div>
@@ -453,6 +455,19 @@ export function OrdemForm({
                   )}
                 </div>
               </div>
+              {modoEdicao && ordem && (
+                <Link
+                  href={hrefEditarCliente(cliente.id, `/ordens/${ordem.id}/editar`)}
+                  onClick={(e) => {
+                    if (!window.confirm("O que você alterou nesta OS e ainda não salvou será perdido. Editar o cliente agora?")) {
+                      e.preventDefault();
+                    }
+                  }}
+                  className="btn-secondary"
+                >
+                  <Pencil className="h-4 w-4" /> Editar cliente
+                </Link>
+              )}
               {!modoEdicao && (
                 <button type="button" onClick={() => setCliente(null)} className="text-slate-400 hover:text-red-500">
                   <X className="h-4 w-4" />
