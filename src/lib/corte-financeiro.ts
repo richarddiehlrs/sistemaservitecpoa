@@ -56,7 +56,7 @@ export async function encerrarOsNoCorte(
   const novoStatus = modo === "feita" ? "entregue" : "cancelada";
   const { error: eOs } = await supabase
     .from("ordens_servico")
-    .update({ status: novoStatus, encerrada_corte_em: new Date().toISOString() } as never)
+    .update({ status: novoStatus, encerrada_corte_em: new Date().toISOString() })
     .eq("id", osId);
   if (eOs) throw new Error(eOs.message);
 
@@ -66,6 +66,6 @@ export async function encerrarOsNoCorte(
     observacao: modo === "feita" ? `${nota} — serviço já realizado` : `${nota} — serviço não realizado`,
   });
 
-  await sincronizarAgendaStatusOs(supabase as never, osId, novoStatus);
+  await sincronizarAgendaStatusOs(supabase, osId, novoStatus);
   return { numero: os.numero };
 }

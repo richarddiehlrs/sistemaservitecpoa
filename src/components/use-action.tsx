@@ -58,7 +58,7 @@ export function useAction() {
 }
 
 type ActionFormProps = {
-  action: (formData: FormData) => Promise<ActionResult>;
+  action: (formData: FormData) => Promise<ActionResult<unknown>>;
   successMsg?: string;
   errorMsg?: string;
   onSuccess?: () => void;

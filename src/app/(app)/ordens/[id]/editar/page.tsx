@@ -57,7 +57,6 @@ export default async function EditarOrdemPage({
   ]);
   const tecnicos = mapTecnicos(perfisTecnicos || []);
 
-  // @ts-expect-error relação embutida
   const clienteInicial = os.clientes;
   const action = atualizarOrdem.bind(null, id);
 

@@ -4,7 +4,7 @@
 // Já valores RETORNADOS não são mascarados. Por isso toda action deve RETORNAR
 // { ok, error } em vez de lançar — assim o usuário vê a causa real no toast.
 
-export type ActionResult<T = undefined> =
+export type ActionResult<T = void> =
   | { ok: true; data?: T }
   | { ok: false; error: string };
 

@@ -1,5 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
+import type { CookiesParaGravar } from "@/lib/supabase/cookies";
 import type { Database } from "@/types/database";
 import type { Papel } from "@/lib/permissoes";
 
@@ -14,6 +16,9 @@ type SessionOpts = {
 export async function updateSession(request: NextRequest, opts: SessionOpts = {}) {
   let supabaseResponse = NextResponse.next({ request });
 
+  // @supabase/ssr 0.5 declara os genéricos do SupabaseClient na ordem antiga; com o
+  // supabase-js instalado isso transformava toda consulta em `never`. A conversão
+  // é só de tipo: o cliente em execução é o mesmo.
   const supabase = createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -22,7 +27,7 @@ export async function updateSession(request: NextRequest, opts: SessionOpts = {}
         getAll() {
           return request.cookies.getAll();
         },
-        setAll(cookiesToSet) {
+        setAll(cookiesToSet: CookiesParaGravar) {
           cookiesToSet.forEach(({ name, value }) =>
             request.cookies.set(name, value)
           );
@@ -33,7 +38,7 @@ export async function updateSession(request: NextRequest, opts: SessionOpts = {}
         },
       },
     }
-  );
+  ) as unknown as SupabaseClient<Database>;
 
   const {
     data: { user },

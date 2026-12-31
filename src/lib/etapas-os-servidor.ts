@@ -63,16 +63,16 @@ export async function aplicarEtapaOs(
       ...(efeito.local ? { local_equipamento: efeito.local } : {}),
       etapa_atual: opts.etapa,
       etapa_em: agora,
-    } as never)
+    })
     .eq("id", opts.osId);
   if (upErr) throw new Error(upErr.message);
 
-  const { error: insErr } = await supabase.from("os_etapas" as never).insert({
+  const { error: insErr } = await supabase.from("os_etapas").insert({
     os_id: opts.osId,
     etapa: opts.etapa,
     observacao: obs,
     previsao: opts.previsao || null,
-  } as never);
+  });
   if (insErr) throw new Error(insErr.message);
 
   return { status: (efeito.status ?? ctx.status) as StatusOS, local: (efeito.local ?? ctx.local) as LocalEquipamento };

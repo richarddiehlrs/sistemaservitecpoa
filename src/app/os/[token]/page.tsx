@@ -34,7 +34,7 @@ export default async function PortalOsPage({
   const [{ data, error }, { data: etapasData }] = await Promise.all([
     supabase.rpc("os_publica", { p_token: token }),
     // Linha do tempo (0040); se a função ainda não existir, o portal segue sem ela
-    supabase.rpc("os_publica_etapas" as never, { p_token: token } as never),
+    supabase.rpc("os_publica_etapas", { p_token: token }),
   ]);
   const os = data as any;
   const etapasPortal = (Array.isArray(etapasData) ? etapasData : []) as EtapaPortal[];
@@ -62,7 +62,7 @@ export default async function PortalOsPage({
     valorTotal,
   });
   const proximoAgendamento = os.proximo_agendamento as {
-    data?: string;
+    data: string;
     hora_inicio?: string | null;
     turno?: string | null;
     endereco?: string | null;

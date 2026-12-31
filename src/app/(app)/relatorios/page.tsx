@@ -83,7 +83,6 @@ export default async function RelatoriosPage({
       .reduce((s, l) => s + Number(l.valor), 0);
     return {
       ...o,
-      // @ts-expect-error relação
       cliente: o.clientes?.nome as string | undefined,
       receitaPaga,
       custo,
@@ -119,7 +118,6 @@ export default async function RelatoriosPage({
   const porCliente: Record<string, { nome: string; total: number }> = {};
   for (const r of receitas) {
     const id = r.cliente_id || "sem";
-    // @ts-expect-error relação
     const nome = r.clientes?.nome || "Sem cliente";
     if (!porCliente[id]) porCliente[id] = { nome, total: 0 };
     porCliente[id].total += Number(r.valor_pago);
@@ -132,7 +130,6 @@ export default async function RelatoriosPage({
   // Receita por categoria
   const porCategoria: Record<string, number> = {};
   for (const r of receitas) {
-    // @ts-expect-error relação
     const nome = r.categorias_financeiras?.nome || "Outras";
     porCategoria[nome] = (porCategoria[nome] || 0) + Number(r.valor_pago);
   }
@@ -155,7 +152,6 @@ export default async function RelatoriosPage({
     return {
       id: o.id,
       numero: o.numero,
-      // @ts-expect-error relação
       cliente: o.clientes?.nome || "Sem cliente",
       tecnico: o.tecnico || "Sem técnico",
       receita,

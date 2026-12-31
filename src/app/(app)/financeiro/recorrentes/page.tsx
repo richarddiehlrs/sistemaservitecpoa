@@ -66,7 +66,6 @@ export default async function RecorrentesPage() {
               {lista.map((r) => (
                 <tr key={r.id} className={!r.ativo ? "opacity-50" : ""}>
                   <td className="font-medium">{r.descricao}</td>
-                  {/* @ts-expect-error relação */}
                   <td>{r.categorias_financeiras?.nome || "-"}</td>
                   <td className="text-center">{r.dia_vencimento}</td>
                   <td className="text-right font-semibold text-red-600">{formatCurrency(r.valor)}</td>

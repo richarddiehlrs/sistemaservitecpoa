@@ -51,14 +51,14 @@ export function validarCheckinOs(
   return { ok: true };
 }
 
-export function mensagemCheckinBloqueado(status?: StatusOS, visitasRealizadas = 0): string {
+export function mensagemCheckinBloqueado(status: StatusOS, visitasRealizadas = 0): string {
   if (status === "aguardando_aprovacao") {
     if (ehPrimeiraVisitaOs(visitasRealizadas)) {
       return "Esta OS aguarda aprovação do cliente antes de iniciar o atendimento.";
     }
     return "Esta OS aguarda aprovação do cliente antes do retorno. Aprove o orçamento e reagende.";
   }
-  if (!status || !statusPermiteCheckin(status)) {
+  if (!statusPermiteCheckin(status)) {
     if (status === "cancelada") {
       return "Esta ordem de serviço foi cancelada.";
     }

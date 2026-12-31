@@ -14,6 +14,7 @@ import { temPermissao } from "@/lib/permissoes";
 import { hojeYmdLocal, parseNumForm } from "@/lib/format";
 import { safeAction, type ActionResult } from "@/lib/action-result";
 import type { TipoPagamentoOs } from "@/lib/os-pagamentos";
+import type { UpdateDe } from "@/types/database";
 
 const TIPOS: TipoPagamentoOs[] = ["visita", "sinal", "saldo", "parcial", "outro", "baixa"];
 
@@ -117,7 +118,7 @@ export async function editarPagamento(id: string, formData: FormData): Promise<A
     if (valor <= 0) throw new Error("Informe um valor maior que zero.");
 
     const tipoRaw = str(formData.get("tipo")) as TipoPagamentoOs | null;
-    const dados: Record<string, unknown> = {
+    const dados: UpdateDe<"os_pagamentos"> = {
       valor: Math.round(valor * 100) / 100,
       data_pagamento: dataValida(str(formData.get("data_pagamento"))),
       forma_pagamento: str(formData.get("forma_pagamento")),
