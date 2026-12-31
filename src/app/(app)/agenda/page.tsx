@@ -176,7 +176,7 @@ export default async function AgendaPage({
         <StatCard title="Pendentes" value={String(pendentes.length)} icon={<CalendarCheck className="h-5 w-5" />} tone="amber" />
         <StatCard title="Em atendimento" value={String(emAtendimento.length)} tone="blue" />
         <StatCard title="Realizados" value={String(realizados.length)} icon={<UserCheck className="h-5 w-5" />} tone="green" />
-        <StatCard title="Total na semana" value={String(todos.length)} />
+        <StatCard title="Total na semana" value={String(todos.filter((a) => a.status !== "reagendado").length)} />
       </div>
 
       {ehAdminOuAtendente && tecnicos.length > 0 && (

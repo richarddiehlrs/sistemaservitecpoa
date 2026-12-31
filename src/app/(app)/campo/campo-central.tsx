@@ -5,6 +5,7 @@ import { PageHeader, StatCard, StatusBadge } from "@/components/ui";
 import { TecnicosMapa, LinkMapaCheckin } from "@/components/tecnicos-mapa";
 import { formatCurrency, formatDate, formatHora, formatNumeroOS, formatTelefone, hojeYmdLocal, TIPO_AGENDAMENTO_LABEL } from "@/lib/format";
 import { linkMapa } from "@/lib/geo";
+import { FILTRO_AGENDA_SEM_EFEITO } from "@/lib/alertas";
 
 export async function CampoCentral() {
   const supabase = await createClient();
@@ -23,7 +24,7 @@ export async function CampoCentral() {
       .from("agendamentos")
       .select("*, clientes(nome, telefone)")
       .eq("data", hoje)
-      .neq("status", "cancelado")
+      .not("status", "in", FILTRO_AGENDA_SEM_EFEITO)
       .order("hora_inicio"),
     supabase
       .from("ordens_servico")

@@ -116,6 +116,9 @@ export default async function OrdemDetalhePage({
       supabase.from("os_etapas" as never).select("id, etapa, observacao, previsao, created_at").eq("os_id", id).order("created_at"),
     ]);
 
+  // Visita que vale hoje: ignora canceladas e as que foram reagendadas.
+  const visitaAtual = (agendamentos || []).find((a) => !["cancelado", "reagendado"].includes(a.status));
+
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "");
   const portalUrl = siteUrl ? `${siteUrl}/os/${os.aprovacao_token}` : "";
 
@@ -484,8 +487,8 @@ export default async function OrdemDetalhePage({
                 valorTotal={valorTotal}
                 portalUrl={portalUrl}
                 dataPrevisao={os.data_previsao}
-                turno={os.turno || agendamentos?.[0]?.turno}
-                horaInicio={agendamentos?.[0]?.hora_inicio}
+                turno={os.turno || visitaAtual?.turno}
+                horaInicio={visitaAtual?.hora_inicio}
                 tecnico={os.tecnico}
                 empresaNome={config.nome}
                 empresaTelefone={config.telefone}

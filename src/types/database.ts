@@ -202,7 +202,7 @@ export type Agendamento = {
   tecnico: string | null;
   tecnico_id: string | null;
   endereco: string | null;
-  status: "agendado" | "confirmado" | "em_atendimento" | "realizado" | "cancelado";
+  status: "agendado" | "confirmado" | "em_atendimento" | "realizado" | "cancelado" | "reagendado";
   observacoes: string | null;
   checkin_at: string | null;
   checkout_at: string | null;
