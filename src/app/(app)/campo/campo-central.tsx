@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { MapPin, Wrench, Clock, Navigation, User } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { PAPEIS_ATENDEM_CAMPO } from "@/lib/permissoes";
 import { PageHeader, StatCard, StatusBadge } from "@/components/ui";
 import { TecnicosMapa, LinkMapaCheckin } from "@/components/tecnicos-mapa";
 import { formatCurrency, formatDate, formatHora, formatNumeroOS, formatTelefone, hojeYmdLocal, TIPO_AGENDAMENTO_LABEL } from "@/lib/format";
@@ -18,7 +19,7 @@ export async function CampoCentral() {
     { data: agendaHoje },
     { data: osCampo },
   ] = await Promise.all([
-    supabase.from("profiles").select("*").eq("papel", "tecnico").eq("ativo", true).order("nome"),
+    supabase.from("profiles").select("*").in("papel", PAPEIS_ATENDEM_CAMPO).eq("ativo", true).order("nome"),
     supabase.from("posicoes_tecnico").select("*").gte("atualizado_at", limiteGps).order("atualizado_at", { ascending: false }),
     supabase
       .from("agendamentos")

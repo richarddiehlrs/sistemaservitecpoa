@@ -13,12 +13,15 @@ import type { Papel } from "@/lib/permissoes";
 export function AppShell({
   userEmail,
   role,
+  atendeCampo = false,
   userId,
   userNome,
   children,
 }: {
   userEmail?: string | null;
   role?: string;
+  /** Mostra a barra de campo no celular (técnico ou dono que atende visitas). */
+  atendeCampo?: boolean;
   userId?: string;
   userNome?: string;
   children: React.ReactNode;
@@ -41,7 +44,7 @@ export function AppShell({
   }
 
   const papel = (role as Papel) || "tecnico";
-  const ehTecnico = papel === "tecnico";
+  const barraCampo = papel === "tecnico" || atendeCampo;
 
   return (
     <ToastProvider>
@@ -76,12 +79,12 @@ export function AppShell({
           />
           <main className="flex-1 overflow-y-auto">
             <div
-              className={`mx-auto max-w-7xl animate-fade-in-up p-4 sm:p-6 lg:p-8${ehTecnico ? " pb-24 lg:pb-8" : ""}`}
+              className={`mx-auto max-w-7xl animate-fade-in-up p-4 sm:p-6 lg:p-8${barraCampo ? " pb-24 lg:pb-8" : ""}`}
             >
               {children}
             </div>
           </main>
-          {ehTecnico && <CampoNavMobile />}
+          {barraCampo && <CampoNavMobile />}
           <AtualizacaoTempoReal />
         </div>
       </div>

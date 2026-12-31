@@ -36,7 +36,7 @@ const MATRIZ: Record<Papel, Permissao[]> = {
     "ordens", "ordens_criar", "ordens_editar",
     "clientes", "clientes_criar",
     "financeiro", "financeiro_fluxo", "financeiro_recorrentes",
-    "relatorios", "dre", "catalogo", "campo_central", "nota_fiscal",
+    "relatorios", "dre", "catalogo", "despesas_campo", "campo_central", "nota_fiscal",
   ],
   tecnico: [
     "agenda", "agenda_checkin",
@@ -45,6 +45,13 @@ const MATRIZ: Record<Papel, Permissao[]> = {
     "despesas_campo",
   ],
 };
+
+/** Papéis que podem ser responsáveis por uma visita: o dono também atende em campo. */
+export const PAPEIS_ATENDEM_CAMPO: Papel[] = ["admin", "tecnico"];
+
+export function atendeCampo(papel: Papel): boolean {
+  return PAPEIS_ATENDEM_CAMPO.includes(papel);
+}
 
 /** Página inicial após login conforme o papel. */
 export function homePorPapel(papel: Papel): string {

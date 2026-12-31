@@ -2,7 +2,8 @@ import { PageHeader } from "@/components/ui";
 import { OrdemForm } from "@/components/ordem-form";
 import { createClient } from "@/lib/supabase/server";
 import { requirePermissao } from "@/lib/auth-guard";
-import { nomeTecnico } from "@/lib/permissoes";
+import { PAPEIS_ATENDEM_CAMPO, nomeTecnico } from "@/lib/permissoes";
+import { perfilAtendeCampo } from "@/lib/campo-perfil";
 import { mapTecnicos } from "@/lib/tecnicos";
 import { criarOrdem } from "../actions";
 
@@ -18,10 +19,12 @@ export default async function NovaOrdemPage({
   const profile = await requirePermissao("ordens_criar");
   const supabase = await createClient();
   const ehTecnico = profile.papel === "tecnico";
+  // O dono que atende já vem selecionado, mas pode escolher outra pessoa
+  const sugerirEu = await perfilAtendeCampo(supabase, profile);
 
   const [{ data: catalogo }, { data: perfisTecnicos }] = await Promise.all([
     supabase.from("servicos_catalogo").select("*").eq("ativo", true).order("descricao"),
-    supabase.from("profiles").select("*").eq("papel", "tecnico").eq("ativo", true).order("nome"),
+    supabase.from("profiles").select("*").in("papel", PAPEIS_ATENDEM_CAMPO).eq("ativo", true).order("nome"),
   ]);
   const tecnicos = mapTecnicos(perfisTecnicos || []);
 
@@ -56,8 +59,8 @@ export default async function NovaOrdemPage({
         clienteInicial={clienteInicial}
         equipamentos={equipamentos}
         catalogo={catalogo || []}
-        tecnicoPadrao={ehTecnico ? nomeTecnico(profile) : undefined}
-        tecnicoIdPadrao={ehTecnico ? profile.id : undefined}
+        tecnicoPadrao={sugerirEu ? nomeTecnico(profile) : undefined}
+        tecnicoIdPadrao={sugerirEu ? profile.id : undefined}
         tecnicoFixo={ehTecnico}
         tecnicos={tecnicos}
         tipoInicial={tipoInicial}

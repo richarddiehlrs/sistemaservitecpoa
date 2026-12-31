@@ -58,7 +58,7 @@ flowchart TB
 | Papel | Foco | Home após login |
 |-------|------|-----------------|
 | **admin** | Acesso total | `/dashboard` |
-| **atendente** | Operação + financeiro + relatórios | `/dashboard` |
+| **atendente** | Operação + financeiro + relatórios + despesas de campo | `/dashboard` |
 | **tecnico** | Campo, OS próprias, despesas | `/campo` |
 
 A matriz de permissões está em `src/lib/permissoes.ts`. O middleware (`src/middleware.ts`) redireciona rotas conforme o papel.
@@ -66,6 +66,8 @@ A matriz de permissões está em `src/lib/permissoes.ts`. O middleware (`src/mid
 **Regras importantes:**
 - Financeiro (lançar, pagar, editar) exige permissão `financeiro` (admin e atendente).
 - Técnico pode criar/editar OS, fazer check-in, reagendar visita e lançar despesa de campo, mas não acessa as telas de financeiro nem DRE.
+- O responsável por uma visita pode ser um técnico ou um admin ativo (`PAPEIS_ATENDEM_CAMPO`). Os dois assinam a OS como técnico e registram cliente ausente.
+- O admin que já tem OS no nome dele abre `/campo` no próprio dia, com atalho para a central, e vem sugerido como responsável na OS nova (`src/lib/campo-perfil.ts`).
 - Quando o técnico abre uma OS, ele é sempre o responsável.
 - Editar cliente: admin e atendente editam qualquer um; o técnico, só os que têm OS atribuída a ele (migration `0044`). O botão **Editar cliente** na OS volta para a OS ao salvar.
 - Exclusão de OS, exclusão de cliente e manutenção exigem `ordens_excluir` (**só admin**).

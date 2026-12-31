@@ -301,8 +301,13 @@ export async function notificarMudancaStatusOs(opts: {
 
   await notificarAdminsAtendentes(payload);
 
+  // Dono que atende em campo já recebeu acima, como admin
   if (opts.tecnicoId) {
-    await criarNotificacaoUsuario(opts.tecnicoId, payload);
+    const supabase = supabaseAdmin();
+    const { data: tec } = supabase
+      ? await supabase.from("profiles").select("papel").eq("id", opts.tecnicoId).maybeSingle()
+      : { data: null };
+    if (tec?.papel === "tecnico") await criarNotificacaoUsuario(opts.tecnicoId, payload);
   }
 }
 
