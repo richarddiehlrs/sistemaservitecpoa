@@ -1,17 +1,18 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Receipt } from "lucide-react";
+import { ArrowLeft, Ban, Receipt } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requirePermissao } from "@/lib/auth-guard";
 import { PageHeader } from "@/components/ui";
 import { PagamentosLista } from "@/components/pagamentos-lista";
 import { NovoPagamentoForm } from "@/components/novo-pagamento-form";
+import { ConfirmButton } from "@/components/confirm-button";
 import { LancamentoAcoes } from "@/components/lancamento-acoes";
 import { formatCurrency, formatDate, formatNumeroOS } from "@/lib/format";
 import { saldoEmAberto, valorDevido } from "@/lib/financeiro";
 import { COLUNAS_PAGAMENTO, type OsPagamentoRow } from "@/lib/os-pagamentos";
 import { comPermissao } from "@/lib/pagamentos-permissao";
-import { atualizarLancamento, excluirLancamento } from "../../actions";
+import { atualizarLancamento, cancelarLancamento, excluirLancamento } from "../../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -82,6 +83,18 @@ export default async function LancamentoDetalhePage({ params }: { params: Promis
               excluirAction={excluirLancamento.bind(null, l.id)}
               compact={false}
             />
+            {l.status !== "cancelado" && (
+              <ConfirmButton
+                action={cancelarLancamento.bind(null, l.id)}
+                className="btn-secondary"
+                title="Cancelar lançamento"
+                message="Deseja cancelar este lançamento? Ele fica marcado como cancelado e não entra nos totais."
+                confirmLabel="Cancelar"
+                successMsg="Lançamento cancelado."
+              >
+                <Ban className="h-4 w-4" /> Cancelar
+              </ConfirmButton>
+            )}
           </>
         }
       />

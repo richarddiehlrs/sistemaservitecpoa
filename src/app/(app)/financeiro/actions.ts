@@ -22,9 +22,8 @@ function str(v: FormDataEntryValue | null): string | null {
 }
 
 function revalidarFinanceiro() {
-  revalidatePath("/financeiro");
-  revalidatePath("/financeiro/recorrentes");
-  revalidatePath("/financeiro/fluxo");
+  revalidatePath("/financeiro", "layout"); // todas as telas do financeiro
+  revalidatePath("/resultados");
   revalidatePath("/dre");
   revalidatePath("/relatorios");
   revalidatePath("/dashboard");
@@ -52,6 +51,8 @@ export async function criarLancamento(formData: FormData): Promise<ActionResult>
     const competencia = str(formData.get("data_competencia")) || hoje;
     const vencimento = str(formData.get("data_vencimento")) || competencia;
     const status = String(formData.get("status") || "pendente");
+    const pagoEm = str(formData.get("data_pagamento")) || hoje;
+    if (status === "pago" && pagoEm > hoje) throw new Error("A data do pagamento não pode ser no futuro.");
     const valorTotal = num(formData.get("valor"));
     const taxaCartao = num(formData.get("taxa_cartao"));
     const parcelas = Math.max(1, int(formData.get("parcelas"), 1));
@@ -82,7 +83,7 @@ export async function criarLancamento(formData: FormData): Promise<ActionResult>
         parcela_total: parcelas > 1 ? parcelas : null,
         data_competencia: competencia,
         data_vencimento: addMeses(vencimento, i),
-        data_pagamento: pago ? hoje : null,
+        data_pagamento: pago ? pagoEm : null,
         status: pago ? ("pago" as const) : ("pendente" as const),
         forma_pagamento: forma,
         observacoes,
@@ -309,8 +310,6 @@ export async function salvarMeta(formData: FormData): Promise<ActionResult> {
       .from("metas_faturamento")
       .upsert({ ano, mes, valor }, { onConflict: "ano,mes" });
     if (error) throw new Error(error.message);
-    revalidatePath("/dashboard");
-    revalidatePath("/relatorios");
-    revalidatePath("/resultados");
+    revalidarFinanceiro();
   });
 }

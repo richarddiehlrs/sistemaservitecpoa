@@ -2,17 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Target,
+import {
   LayoutDashboard,
   Home,
   Users,
   Wrench,
   DollarSign,
-  BarChart3,
   CalendarDays,
-  PieChart,
-  LineChart,
-  CalendarCog,
   BookText,
   Settings,
   UserCog,
@@ -45,26 +41,21 @@ const GRUPOS: { titulo: string; itens: NavItem[] }[] = [
     ],
   },
   {
-    titulo: "Operação",
+    titulo: "Empresa",
     itens: [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, perm: "dashboard" },
+      { href: "/financeiro", label: "Financeiro", icon: DollarSign, perm: "financeiro" },
+    ],
+  },
+  {
+    titulo: "Operação",
+    itens: [
       { href: "/painel", label: "Painel", icon: LayoutGrid, perm: "ordens" },
       { href: "/escanear", label: "Escanear OS", icon: QrCode, perm: "ordens" },
       { href: "/agenda", label: "Agenda", icon: CalendarDays, perm: "agenda" },
       { href: "/ordens", label: "Ordens de Serviço", icon: Wrench, perm: "ordens" },
       { href: "/clientes", label: "Clientes", icon: Users, perm: "clientes" },
       { href: "/configuracoes/alertas", label: "Alertas", icon: Bell },
-    ],
-  },
-  {
-    titulo: "Financeiro",
-    itens: [
-      { href: "/financeiro", label: "Financeiro", icon: DollarSign, perm: "financeiro" },
-      { href: "/financeiro/fluxo", label: "Fluxo de caixa", icon: LineChart, perm: "financeiro_fluxo" },
-      { href: "/financeiro/recorrentes", label: "Despesas fixas", icon: CalendarCog, perm: "financeiro_recorrentes" },
-      { href: "/resultados", label: "Resultados e metas", icon: Target, perm: "relatorios" },
-      { href: "/relatorios", label: "Relatórios", icon: PieChart, perm: "relatorios" },
-      { href: "/dre", label: "DRE", icon: BarChart3, perm: "dre" },
     ],
   },
   {
@@ -132,7 +123,7 @@ export function Sidebar({
                 {itens.map((item) => {
                   const active =
                     pathname === item.href ||
-                    (pathname.startsWith(item.href + "/") && item.href !== "/financeiro");
+                    pathname.startsWith(item.href + "/");
                   const Icon = item.icon;
                   return (
                     <Link

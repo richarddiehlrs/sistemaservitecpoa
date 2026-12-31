@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Loader2, HandCoins, X } from "lucide-react";
 import { formatCurrency, hojeYmdLocal } from "@/lib/format";
@@ -21,6 +22,8 @@ export function RegistrarPagamento({
   lancamento,
   action,
   contas = [],
+  rotulo,
+  className = "rounded p-1.5 text-green-600 hover:bg-green-50",
 }: {
   lancamento: {
     id: string;
@@ -33,6 +36,9 @@ export function RegistrarPagamento({
   };
   action: (formData: FormData) => Promise<FinanceiroActionResult>;
   contas?: { id: string; nome: string }[];
+  /** Texto do botão; sem ele, aparece só o ícone. */
+  rotulo?: string;
+  className?: string;
 }) {
   const [aberto, setAberto] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -65,13 +71,14 @@ export function RegistrarPagamento({
     <>
       <button
         onClick={() => setAberto(true)}
-        className="rounded p-1.5 text-green-600 hover:bg-green-50"
+        type="button"
+        className={className}
         title="Registrar pagamento"
       >
-        <HandCoins className="h-4 w-4" />
+        {rotulo ?? <HandCoins className="h-4 w-4" />}
       </button>
 
-      {aberto && (
+      {aberto && createPortal(
         <div className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-black/40 p-4">
           <div className="card my-8 w-full max-w-md p-6">
             <div className="mb-4 flex items-center justify-between">
@@ -150,7 +157,8 @@ export function RegistrarPagamento({
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );

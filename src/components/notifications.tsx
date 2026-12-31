@@ -704,7 +704,7 @@ export function Notifications({
                 count={despesasCampoFiltradas.length}
               >
                 {despesasCampoFiltradas.map((d) => (
-                  <ItemLink key={d.id} href="/financeiro?origem=campo" onClose={() => setOpen(false)}>
+                  <ItemLink key={d.id} href="/financeiro/lancamentos?origem=campo&ver=aberto" onClose={() => setOpen(false)}>
                     <span className="text-slate-700">{d.descricao}</span>
                     <span className="block text-xs text-violet-600">
                       {d.tecnico} · {formatCurrency(d.valor)}
@@ -743,7 +743,7 @@ export function Notifications({
                   {contasReceber.map((c) => {
                     const vencido = c.data_vencimento < hoje;
                     return (
-                      <ItemLink key={c.id} href="/financeiro?vencidos=1" onClose={() => setOpen(false)}>
+                      <ItemLink key={c.id} href="/financeiro/lancamentos?ver=aberto" onClose={() => setOpen(false)}>
                         <span className="text-slate-700">{c.descricao}</span>
                         <span className={`block text-xs ${vencido ? "font-medium text-red-600" : "text-amber-600"}`}>
                           {formatCurrency(saldoEmAberto(c))} • {vencido ? "Vencido" : "Vence"}{" "}
@@ -762,7 +762,7 @@ export function Notifications({
                   {contasPagar.map((c) => {
                     const vencido = c.data_vencimento < hoje;
                     return (
-                      <ItemLink key={c.id} href="/financeiro?vencidos=1" onClose={() => setOpen(false)}>
+                      <ItemLink key={c.id} href="/financeiro/lancamentos?ver=aberto" onClose={() => setOpen(false)}>
                         <span className="text-slate-700">{c.descricao}</span>
                         <span className={`block text-xs ${vencido ? "font-medium text-red-600" : "text-amber-600"}`}>
                           {formatCurrency(saldoEmAberto(c))} • {vencido ? "Vencido" : "Vence"}{" "}
@@ -777,7 +777,7 @@ export function Notifications({
 
             {metaAlerta && !metaOculta && (
               <Secao titulo="Meta de faturamento" icon={<Target className="h-4 w-4 text-amber-500" />} count={1}>
-                <ItemLink href="/dashboard" onClose={() => setOpen(false)}>
+                <ItemLink href="/financeiro" onClose={() => setOpen(false)}>
                   <span className="text-slate-700">
                     Realizado {formatCurrency(metaAlerta.realizado)} de {formatCurrency(metaAlerta.meta)}
                   </span>

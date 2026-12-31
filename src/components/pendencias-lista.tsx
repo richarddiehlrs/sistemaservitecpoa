@@ -64,14 +64,15 @@ export function PendenciasLista({
   }
 
   return (
-    <div className="card mb-4 p-4">
+    <div className="rounded-2xl border border-slate-200 bg-white p-[18px]">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold text-slate-900">
+        <h2 className="text-lg font-bold text-slate-900">
           {titulo} <span className="text-sm font-normal text-slate-500">({itens.length})</span>
         </h2>
-        <label className="flex items-center gap-2 text-sm text-slate-600">
+        <label className="flex min-h-[44px] items-center gap-2 text-[15px] text-slate-600">
           <input
             type="checkbox"
+            className="h-5 w-5"
             checked={sel.length === itens.length}
             onChange={(e) => setSel(e.target.checked ? itens.map((i) => i.id) : [])}
           />
@@ -79,60 +80,41 @@ export function PendenciasLista({
         </label>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="table-base text-sm">
-          <thead>
-            <tr>
-              <th className="w-8" />
-              <th>Vencimento</th>
-              <th>Título</th>
-              {receber && <th>OS</th>}
-              <th className="text-right">Já pago</th>
-              <th className="text-right">Em aberto</th>
-            </tr>
-          </thead>
-          <tbody>
-            {itens.map((i) => (
-              <tr key={i.id} className={sel.includes(i.id) ? "bg-brand-50/50" : ""}>
-                <td>
-                  <input
-                    type="checkbox"
-                    checked={sel.includes(i.id)}
-                    onChange={(e) => setSel((s) => (e.target.checked ? [...s, i.id] : s.filter((x) => x !== i.id)))}
-                  />
-                </td>
-                <td className="whitespace-nowrap">
-                  {i.vencimento ? formatDate(i.vencimento) : "-"}
-                  {i.diasAtraso > 0 && <span className="block text-[10px] text-red-600">{i.diasAtraso} dias</span>}
-                </td>
-                <td>
-                  <Link href={`/financeiro/lancamentos/${i.id}`} className="font-medium hover:underline">
-                    {i.descricao}
-                  </Link>
-                  {i.cliente && <span className="block text-xs text-slate-400">{i.cliente}</span>}
-                </td>
-                {receber && (
-                  <td className="text-xs">
-                    {i.osId ? (
-                      <Link href={`/ordens/${i.osId}`} className="hover:underline">
-                        {i.osNumero} • {i.osStatus}
-                        {i.osConclusao && <span className="block text-slate-400">concluída {formatDate(i.osConclusao)}</span>}
-                      </Link>
-                    ) : (
-                      "-"
-                    )}
-                  </td>
-                )}
-                <td className="text-right text-slate-500">{i.pago > 0 ? formatCurrency(i.pago) : "—"}</td>
-                <td className={`text-right font-semibold ${receber ? "text-green-700" : "text-red-700"}`}>{formatCurrency(i.saldo)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ul>
+        {itens.map((i) => (
+          <li key={i.id} className="flex items-stretch border-b border-slate-100 last:border-0">
+            <label className="flex w-11 shrink-0 cursor-pointer items-center">
+              <input
+                type="checkbox"
+                className="h-5 w-5"
+                aria-label={`Selecionar ${i.cliente ?? i.descricao}`}
+                checked={sel.includes(i.id)}
+                onChange={(e) => setSel((s) => (e.target.checked ? [...s, i.id] : s.filter((x) => x !== i.id)))}
+              />
+            </label>
+            <Link href={`/financeiro/lancamentos/${i.id}`} className="flex min-h-[64px] min-w-0 flex-1 items-center gap-3 py-2">
+              <span className="min-w-0 flex-1">
+                <span className="block break-words text-base font-medium leading-snug">{i.cliente ?? i.descricao}</span>
+                <span className="mt-0.5 block text-sm text-slate-500">
+                  {[
+                    i.osNumero ? `${i.osNumero}, ${i.osStatus?.toLowerCase()}` : i.cliente ? i.descricao : null,
+                    i.pago > 0 ? `já pago ${formatCurrency(i.pago)}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                </span>
+                <span className={`block text-sm ${i.diasAtraso > 0 ? "font-medium text-red-700" : "text-slate-500"}`}>
+                  {i.vencimento ? `${i.diasAtraso > 0 ? "Venceu" : "Vence"} em ${formatDate(i.vencimento)}` : "Sem vencimento"}
+                </span>
+              </span>
+              <span className="shrink-0 text-base font-bold tabular-nums">{formatCurrency(i.saldo)}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
 
       {sel.length > 0 && (
-        <div className="sticky bottom-2 mt-3 rounded-lg border border-slate-200 bg-white p-3 shadow-lg">
+        <div className={`${modo ? "" : "sticky bottom-24 lg:bottom-2"} mt-3 rounded-lg border border-slate-200 bg-white p-3 shadow-lg`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm">
               <strong>{sel.length}</strong> selecionado(s) • {formatCurrency(total)}

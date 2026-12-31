@@ -1,152 +1,168 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Loader2, Plus, X } from "lucide-react";
 import type { CategoriaFinanceira } from "@/types/database";
 import type { ActionResult } from "@/lib/action-result";
+import { FORMAS_PAGAMENTO } from "@/lib/formas-pagamento";
+import { hojeYmdLocal } from "@/lib/format";
 import { useAction } from "./use-action";
 
+const CAMPO = "input min-h-[48px] text-base";
+
+/** Lançar um gasto ou um recebimento avulso. O que é raro fica em "Mais opções". */
 export function LancamentoForm({
   categorias,
   action,
+  rotulo = "Novo lançamento",
+  className = "btn-primary",
 }: {
   categorias: CategoriaFinanceira[];
   action: (formData: FormData) => Promise<ActionResult>;
+  rotulo?: string;
+  className?: string;
 }) {
   const [aberto, setAberto] = useState(false);
   const [tipo, setTipo] = useState<"receita" | "despesa">("despesa");
-  const [forma, setForma] = useState("");
+  const [pago, setPago] = useState(true);
   const { run, pending } = useAction();
+  const hoje = hojeYmdLocal();
+  const gasto = tipo === "despesa";
 
-  const cats = categorias.filter((c) => c.tipo === tipo);
-  const ehCartao = forma === "Cartão de crédito";
-
-  function handle(formData: FormData) {
-    run(() => action(formData), {
-      successMsg: "Lançamento salvo com sucesso.",
-      onSuccess: () => setAberto(false),
-    });
-  }
-
-  if (!aberto) {
-    return (
-      <button onClick={() => setAberto(true)} className="btn-primary">
-        <Plus className="h-4 w-4" /> Novo lançamento
-      </button>
-    );
+  function enviar(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const data = String(fd.get("data") || hoje);
+    fd.set("data_vencimento", data);
+    if (pago) fd.set("data_pagamento", data);
+    // Gasto já pago vale no mês em que foi pago, a menos que a pessoa diga outro
+    if (!fd.get("data_competencia")) fd.set("data_competencia", pago ? data : hoje);
+    run(() => action(fd), { successMsg: "Lançamento salvo.", onSuccess: () => setAberto(false) });
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4">
-      <div className="card my-8 w-full max-w-lg p-6">
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-lg font-semibold">Novo lançamento</h3>
-          <button onClick={() => setAberto(false)} className="text-slate-400 hover:text-slate-600">
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-        <form action={handle} className="space-y-4">
-          <div className="flex rounded-lg border border-slate-200 p-0.5 text-sm">
-            <button type="button" onClick={() => setTipo("receita")}
-              className={`flex-1 rounded-md py-1.5 ${tipo === "receita" ? "bg-green-600 text-white" : "text-slate-600"}`}>
-              Receita (a receber)
-            </button>
-            <button type="button" onClick={() => setTipo("despesa")}
-              className={`flex-1 rounded-md py-1.5 ${tipo === "despesa" ? "bg-red-600 text-white" : "text-slate-600"}`}>
-              Despesa (a pagar)
-            </button>
-          </div>
-          <input type="hidden" name="tipo" value={tipo} />
+    <>
+      <button type="button" onClick={() => setAberto(true)} className={className}>
+        <Plus className="h-5 w-5" aria-hidden /> {rotulo}
+      </button>
 
-          <div>
-            <label className="label">Descrição *</label>
-            <input name="descricao" required className="input" />
-          </div>
+      {/* No body: dentro da página, o quadro ficaria atrás das barras de cima e de baixo */}
+      {aberto && createPortal(
+        <div className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-black/40 p-4 text-slate-900">
+          <div role="dialog" aria-modal="true" aria-labelledby="titulo-lancar" className="card my-4 w-full max-w-lg p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 id="titulo-lancar" className="text-lg font-bold">Lançar</h2>
+              <button type="button" onClick={() => setAberto(false)} aria-label="Fechar" className="-mr-2 flex h-11 w-11 items-center justify-center text-slate-500">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <form onSubmit={enviar} className="space-y-4">
+              <input type="hidden" name="tipo" value={tipo} />
+              <input type="hidden" name="status" value={pago ? "pago" : "pendente"} />
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="label">Valor total (R$) *</label>
-              <input name="valor" type="number" step="0.01" min="0" required className="input" />
-            </div>
-            <div>
-              <label className="label">Categoria</label>
-              <select name="categoria_id" className="input">
-                <option value="">-</option>
-                {cats.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-              </select>
-            </div>
-          </div>
+              <Escolha
+                opcoes={[["Gasto", gasto], ["Recebimento", !gasto]]}
+                aoEscolher={(i) => setTipo(i === 0 ? "despesa" : "receita")}
+              />
+              <label className="block">
+                <span className="label">Valor (R$)</span>
+                <input name="valor" type="number" inputMode="decimal" step="0.01" min="0.01" required className={CAMPO} />
+              </label>
+              <label className="block">
+                <span className="label">{gasto ? "O que foi" : "De quem ou do quê"}</span>
+                <input name="descricao" required className={CAMPO} />
+              </label>
+              <label className="block">
+                <span className="label">Tipo de {gasto ? "gasto" : "recebimento"}</span>
+                <select key={tipo} name="categoria_id" className={CAMPO}>
+                  <option value="">Sem tipo</option>
+                  {categorias
+                    .filter((c) => c.tipo === tipo)
+                    .map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nome}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <Escolha
+                opcoes={[[gasto ? "Já paguei" : "Já recebi", pago], [gasto ? "Vou pagar" : "Vou receber", !pago]]}
+                aoEscolher={(i) => setPago(i === 0)}
+              />
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block min-w-0">
+                  <span className="label">{pago ? (gasto ? "Pago em" : "Recebido em") : "Vence em"}</span>
+                  <input key={String(pago)} name="data" type="date" required max={pago ? hoje : undefined} defaultValue={hoje} className={CAMPO} />
+                </label>
+                <label className="block min-w-0">
+                  <span className="label">Forma</span>
+                  <select name="forma_pagamento" required={pago} className={CAMPO} defaultValue="">
+                    <option value="">Escolha</option>
+                    {FORMAS_PAGAMENTO.map((f) => (
+                      <option key={f}>{f}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="label">Competência</label>
-              <input name="data_competencia" type="date" className="input"
-                defaultValue={new Date().toISOString().slice(0, 10)} />
-            </div>
-            <div>
-              <label className="label">1º vencimento</label>
-              <input name="data_vencimento" type="date" className="input" />
-            </div>
-          </div>
+              <details>
+                <summary className="flex min-h-[44px] cursor-pointer items-center font-semibold text-brand-700">Mais opções</summary>
+                <div className="space-y-4 pt-1">
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="block min-w-0">
+                      <span className="label">Parcelas (uma por mês)</span>
+                      <input name="parcelas" type="number" inputMode="numeric" min="1" max="36" defaultValue={1} className={CAMPO} />
+                    </label>
+                    <label className="block min-w-0">
+                      <span className="label">Taxa do cartão (R$)</span>
+                      <input name="taxa_cartao" type="number" inputMode="decimal" step="0.01" min="0" defaultValue={0} className={CAMPO} />
+                    </label>
+                  </div>
+                  <label className="block">
+                    <span className="label">Contar no mês de (se for outro)</span>
+                    <input name="data_competencia" type="date" className={CAMPO} />
+                  </label>
+                  {!gasto && (
+                    <label className="block">
+                      <span className="label">Técnico</span>
+                      <input name="tecnico" className={CAMPO} />
+                    </label>
+                  )}
+                  <label className="block">
+                    <span className="label">Observações</span>
+                    <textarea name="observacoes" rows={2} className={CAMPO} />
+                  </label>
+                </div>
+              </details>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="label">Situação</label>
-              <select name="status" className="input" defaultValue="pendente">
-                <option value="pendente">{tipo === "receita" ? "A receber" : "A pagar"}</option>
-                <option value="pago">{tipo === "receita" ? "Recebido" : "Pago"}</option>
-              </select>
-            </div>
-            <div>
-              <label className="label">Forma de pagamento</label>
-              <select name="forma_pagamento" className="input" value={forma} onChange={(e) => setForma(e.target.value)}>
-                <option value="">-</option>
-                <option>Dinheiro</option>
-                <option>PIX</option>
-                <option>Cartão de débito</option>
-                <option>Cartão de crédito</option>
-                <option>Boleto</option>
-                <option>Transferência</option>
-              </select>
-            </div>
+              <button type="submit" className="btn-toque bg-brand-700 text-white" disabled={pending}>
+                {pending && <Loader2 className="h-5 w-5 animate-spin" aria-hidden />}
+                Salvar
+              </button>
+            </form>
           </div>
+        </div>,
+        document.body
+      )}
+    </>
+  );
+}
 
-          {/* Parcelamento e taxa (cartão) */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="label">Parcelas</label>
-              <input name="parcelas" type="number" min="1" max="36" defaultValue={1} className="input" />
-              <p className="mt-1 text-[11px] text-slate-400">Gera 1 lançamento por parcela (mensal).</p>
-            </div>
-            <div>
-              <label className="label">Taxa de cartão (R$)</label>
-              <input name="taxa_cartao" type="number" step="0.01" min="0" defaultValue={0}
-                className={`input ${!ehCartao ? "opacity-60" : ""}`} placeholder="0,00" />
-              <p className="mt-1 text-[11px] text-slate-400">Abatida do valor líquido recebido.</p>
-            </div>
-          </div>
-
-          {tipo === "receita" && (
-            <div>
-              <label className="label">Técnico (comissão)</label>
-              <input name="tecnico" className="input" placeholder="Opcional" />
-            </div>
-          )}
-
-          <div>
-            <label className="label">Observações</label>
-            <textarea name="observacoes" rows={2} className="input" />
-          </div>
-
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setAberto(false)} className="btn-secondary">Cancelar</button>
-            <button type="submit" className="btn-primary" disabled={pending}>
-              {pending && <Loader2 className="h-4 w-4 animate-spin" />}
-              Salvar
-            </button>
-          </div>
-        </form>
-      </div>
+function Escolha({ opcoes, aoEscolher }: { opcoes: [string, boolean][]; aoEscolher: (indice: number) => void }) {
+  return (
+    <div className="flex rounded-xl bg-slate-100 p-1">
+      {opcoes.map(([texto, ativa], i) => (
+        <button
+          key={texto}
+          type="button"
+          aria-pressed={ativa}
+          onClick={() => aoEscolher(i)}
+          className={`min-h-[44px] flex-1 rounded-lg text-base ${ativa ? "bg-white font-bold text-brand-700 shadow-sm" : "font-medium text-slate-600"}`}
+        >
+          {texto}
+        </button>
+      ))}
     </div>
   );
 }

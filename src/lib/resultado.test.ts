@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calcularDre, receitaARealizar, ritmoMeta, mesesAte, type LancamentoBase, type OsBase } from "./resultado";
+import { calcularDre, gastosLancados, receitaARealizar, ritmoMeta, mesesAte, type LancamentoBase, type OsBase } from "./resultado";
 
 let n = 0;
 const l = (p: Partial<LancamentoBase>): LancamentoBase => ({
@@ -24,7 +24,48 @@ const os: OsBase[] = [
   { id: "os3", numero: 3, status: "entregue", data_conclusao: "2026-10-28" },
 ];
 
+describe("gastosLancados", () => {
+  it("taxa do cartão sozinha não conta como gasto lançado", () => {
+    const receita = l({ tipo: "receita", valor: 1000, os_id: "os1", grupo: "receita_servico" });
+    const taxas = [{ data: "2026-11-10", valor: 30 }];
+    const calc = (ls: LancamentoBase[]) => calcularDre(ls, os, taxas, "2026-11-01", "2026-11-30");
+    expect(gastosLancados(calc([receita]))).toBe(0);
+    expect(gastosLancados(calc([receita, l({ valor: 80, grupo: "despesa_operacional" })]))).toBe(80);
+  });
+});
+
 describe("calcularDre", () => {
+  it("lista todas as OS do período, com e sem custo de peças", () => {
+    const dre = calcularDre(
+      [
+        l({ tipo: "receita", valor: 1000, os_id: "os1", grupo: "receita_servico" }),
+        l({ tipo: "receita", valor: 400, os_id: "os3", grupo: "receita_servico" }),
+        l({ valor: 700, os_id: "os1", grupo: "custo_pecas", descricao: "Custo OS-00001" }),
+      ],
+      os,
+      [],
+      "2026-10-01",
+      "2026-11-30"
+    );
+    expect(dre.porOs.map((o) => o.osId)).toEqual(["os3", "os1"]);
+    expect(dre.custoPorOs.map((o) => o.osId)).toEqual(["os1"]);
+  });
+
+  it("recebimento avulso entra na receita, mas não em serviços concluídos", () => {
+    const dre = calcularDre(
+      [
+        l({ tipo: "receita", valor: 1000, os_id: "os1", grupo: "receita_servico" }),
+        l({ tipo: "receita", valor: 300, data_competencia: "2026-11-10" }),
+      ],
+      os,
+      [],
+      "2026-11-01",
+      "2026-11-30"
+    );
+    expect(dre.servicos).toBe(1000);
+    expect(dre.receitaBruta).toBe(1300);
+  });
+
   it("custo de retorno em garantia desconta do lucro", () => {
     const dre = calcularDre(
       [
