@@ -35,8 +35,9 @@ export function CheckoutModal({
   const [resultado, setResultado] = useState<Resultado | null>(null);
   const [visitaCobrada, setVisitaCobrada] = useState<boolean | null>(null);
   const [clienteAprovou, setClienteAprovou] = useState<boolean | null>(null);
-  const [clientePagou, setClientePagou] = useState(false);
-  const [valorRecebido, setValorRecebido] = useState("");
+  // null = automático: serviço concluído já vem com a baixa do que falta pagar
+  const [pagouEscolha, setPagouEscolha] = useState<boolean | null>(null);
+  const [valorDigitado, setValorDigitado] = useState<string | null>(null);
   const [formaPagamento, setFormaPagamento] = useState("PIX");
   const [agendarRetorno, setAgendarRetorno] = useState(false);
   const [retornoData, setRetornoData] = useState(amanhaYmdLocal);
@@ -51,8 +52,8 @@ export function CheckoutModal({
     setResultado(null);
     setVisitaCobrada(null);
     setClienteAprovou(null);
-    setClientePagou(false);
-    setValorRecebido("");
+    setPagouEscolha(null);
+    setValorDigitado(null);
     setObsColeta("");
     setFormaPagamento("PIX");
     setAgendarRetorno(false);
@@ -85,6 +86,9 @@ export function CheckoutModal({
       })
     : null;
   const saldoExibicao = conta?.saldo ?? 0;
+  const baixaAutomatica = resultado === "servico_concluido" && !retorno;
+  const clientePagou = pagouEscolha ?? baixaAutomatica;
+  const valorRecebido = valorDigitado ?? (baixaAutomatica ? String(saldoExibicao) : "");
   const podeReceber =
     resultado !== null &&
     resultado !== "coletado_oficina" &&
@@ -110,8 +114,17 @@ export function CheckoutModal({
       : null;
 
   function aplicarValor(v: number) {
-    setValorRecebido(String(Math.round(v * 100) / 100));
-    setClientePagou(true);
+    setValorDigitado(String(Math.round(v * 100) / 100));
+    setPagouEscolha(true);
+  }
+
+  function escolherResultado(r: Resultado) {
+    if (r !== resultado) {
+      // Um "não pagou" já marcado continua valendo
+      if (pagouEscolha) setPagouEscolha(null);
+      setValorDigitado(null);
+    }
+    setResultado(r);
   }
 
   async function confirmar() {
@@ -254,7 +267,7 @@ export function CheckoutModal({
 
         <div className="space-y-2.5">
           {opcoes.map((o) => (
-            <Escolha key={o.valor} marcada={resultado === o.valor} onClick={() => setResultado(o.valor)}>
+            <Escolha key={o.valor} marcada={resultado === o.valor} onClick={() => escolherResultado(o.valor)}>
               <span className="block text-[17px] font-bold">{o.titulo}</span>
               <span className="block text-[15px] text-slate-600">{o.texto}</span>
             </Escolha>
@@ -283,8 +296,8 @@ export function CheckoutModal({
                 marcada={visitaCobrada === v}
                 onClick={() => {
                   setVisitaCobrada(v);
-                  setClientePagou(false);
-                  setValorRecebido("");
+                  // O que falta pagar mudou: volta ao valor cheio
+                  setValorDigitado(null);
                 }}
               >
                 {t}
@@ -305,7 +318,6 @@ export function CheckoutModal({
                 marcada={clienteAprovou === v}
                 onClick={() => {
                   setClienteAprovou(v);
-                  if (!v) setClientePagou(false);
                 }}
               >
                 {t}
@@ -322,24 +334,22 @@ export function CheckoutModal({
                 className="h-5 w-5 shrink-0"
                 checked={clientePagou}
                 onChange={(e) => {
-                  setClientePagou(e.target.checked);
-                  if (e.target.checked && !valorRecebido && !retorno && resultado === "servico_concluido") {
-                    setValorRecebido(String(saldoExibicao));
-                  }
+                  setPagouEscolha(e.target.checked);
+                  setValorDigitado(null);
                 }}
               />
               <span>
                 {retorno
                   ? "O cliente pagou algo neste retorno"
                   : resultado === "servico_concluido"
-                    ? "O cliente pagou o serviço agora (tudo ou uma parte)"
+                    ? "O cliente pagou o serviço (tudo ou uma parte)"
                     : "O cliente deu uma entrada agora"}
               </span>
             </label>
             {clientePagou && (
               <PagamentoRapido
                 valor={valorRecebido}
-                onValor={setValorRecebido}
+                onValor={setValorDigitado}
                 forma={formaPagamento}
                 onForma={setFormaPagamento}
                 botoes={
