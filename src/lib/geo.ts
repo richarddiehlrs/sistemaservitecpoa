@@ -3,9 +3,21 @@ export function linkMapa(lat: number, lng: number): string {
   return `https://www.google.com/maps?q=${lat},${lng}`;
 }
 
-/** Link para buscar endereço no Google Maps. */
-export function linkMapaEndereco(endereco: string): string {
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(endereco)}`;
+/** Rota até o endereço no Waze. Sem o app instalado, abre o site do Waze. */
+export function linkRotaEndereco(endereco: string): string {
+  return `https://waze.com/ul?q=${encodeURIComponent(endereco)}&navigate=yes`;
+}
+
+/** Rota até um ponto de GPS no Waze. */
+export function linkRotaCoordenadas(lat: number, lng: number): string {
+  return `https://waze.com/ul?ll=${lat},${lng}&navigate=yes`;
+}
+
+/** Tira o complemento ("apt 302") do endereço: ele atrapalha a busca do Waze. */
+export function enderecoParaRota(endereco: string | null | undefined, complemento?: string | null): string | null {
+  if (!endereco?.trim()) return null;
+  if (!complemento) return endereco.trim();
+  return endereco.replace(`, ${complemento},`, () => ",").trim();
 }
 
 export function formatCoordenadas(lat: number, lng: number): string {

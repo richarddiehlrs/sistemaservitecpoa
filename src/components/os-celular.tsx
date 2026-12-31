@@ -9,7 +9,7 @@ import { WhatsAppEnviar } from "@/components/whatsapp-enviar";
 import type { ActionResult } from "@/lib/action-result";
 import { EVENTO_ESCOLHER_ETAPA } from "@/lib/etapas-os";
 import { formatNumeroOS } from "@/lib/format";
-import { linkMapaEndereco } from "@/lib/geo";
+import { linkRotaEndereco } from "@/lib/geo";
 import {
   mensagemWhatsAppCliente,
   type ContextoMensagemCliente,
@@ -131,7 +131,7 @@ export function OsCabecalhoCelular({
             </>
           )}
           {endereco && (
-            <a href={linkMapaEndereco(endereco)} target="_blank" rel="noopener noreferrer" className={botao}>
+            <a href={linkRotaEndereco(endereco)} target="_blank" rel="noopener noreferrer" className={botao}>
               <MapPin className="h-5 w-5" /> Rota
             </a>
           )}

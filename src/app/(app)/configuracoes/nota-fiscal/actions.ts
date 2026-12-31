@@ -6,7 +6,7 @@ import { getConfig } from "@/lib/config";
 import { assertFormData, safeAction, type ActionResult } from "@/lib/action-result";
 import { onlyDigits } from "@/lib/format";
 import { abrirCertificado, cifrarCertificado, conferirCertificado } from "@/lib/nfse/certificado";
-import { hojeBrasilia, pendenciasFiscais } from "@/lib/nfse/dps";
+import { hojeBrasilia, pendenciasFiscais, VERSAO_ATUAL } from "@/lib/nfse/dps";
 import { carregarConfigNfse, exigirBanco } from "@/lib/nfse/servidor";
 import type { UpdateDe } from "@/types/database";
 
@@ -34,7 +34,7 @@ export async function salvarDadosFiscais(formData: FormData): Promise<ActionResu
     if (im && im.length > 15) throw new Error("Inscrição municipal inválida.");
 
     const dados: UpdateDe<"nfse_config"> = {
-      versao_leiaute: opcao("versao_leiaute", ["1.01", "1.02"] as const) ?? "1.01",
+      versao_leiaute: VERSAO_ATUAL,
       serie,
       inscricao_municipal: im,
       op_simp_nac: opcao("op_simp_nac", ["2", "3"] as const),

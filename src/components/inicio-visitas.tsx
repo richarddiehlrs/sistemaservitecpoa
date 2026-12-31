@@ -5,7 +5,7 @@ import { ChevronRight, MapPin, WifiOff } from "lucide-react";
 import { CheckinButtons } from "@/components/checkin-buttons";
 import { useAgendaOffline } from "@/components/use-agenda-offline";
 import { formatDate, TIPO_AGENDAMENTO_LABEL } from "@/lib/format";
-import { linkMapaEndereco } from "@/lib/geo";
+import { linkRotaEndereco } from "@/lib/geo";
 import { TURNO_LABEL } from "@/lib/turnos";
 import type { VisitaCampoDia } from "@/lib/visitas-dia";
 import type { ActionResult } from "@/lib/action-result";
@@ -87,7 +87,7 @@ export function InicioVisitas({
             <div className="mt-4 flex gap-2.5">
               {v.endereco && (
                 <a
-                  href={linkMapaEndereco(v.endereco)}
+                  href={linkRotaEndereco(v.enderecoRota ?? v.endereco)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn-toque flex-1 border border-slate-300 bg-white text-slate-900"

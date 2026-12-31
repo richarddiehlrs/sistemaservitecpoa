@@ -3,6 +3,8 @@
 import type { NfseConfig } from "@/types/database";
 
 export const MUNICIPIO_PORTO_ALEGRE = "4314902";
+/** Versão das notas novas. A 1.01 fica só para conferir ou reenviar o que já saiu nela. */
+export const VERSAO_ATUAL = "1.02";
 const NS = "http://www.sped.fazenda.gov.br/nfse";
 const VER_APLIC = "ServitecPoa 1.0";
 /** A partir desta competência o Simples (ME/EPP) informa IBS/CBS (Ato Conjunto RFB/CGIBS 27/2026). */
@@ -148,7 +150,8 @@ export function montarDps(d: DadosDps): { id: string; xml: string } {
     grupo(
       "prest",
       tag("CNPJ", d.cnpj),
-      tag("IM", c.inscricao_municipal),
+      // Só letras e números: ponto ou traço faz a inscrição não bater com o cadastro nacional (E0116).
+      tag("IM", (c.inscricao_municipal ?? "").replace(/[^0-9A-Za-z]/g, "")),
       grupo(
         "regTrib",
         tag("opSimpNac", c.op_simp_nac),

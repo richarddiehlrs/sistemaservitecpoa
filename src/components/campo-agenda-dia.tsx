@@ -155,7 +155,7 @@ export function CampoAgendaDia({
                   )}
                   <CampoVisitaAcoes
                     telefone={a.clienteTelefone}
-                    endereco={a.endereco}
+                    endereco={a.enderecoRota ?? a.endereco}
                     checkinLat={a.checkin_lat}
                     checkinLng={a.checkin_lng}
                     clienteNome={a.clienteNome}

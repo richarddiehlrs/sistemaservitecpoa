@@ -405,6 +405,7 @@ Emissão direta no emissor nacional (Sefin Nacional), com o certificado A1 da em
 - **Descrição sugerida:** o campo **Serviço executado** da OS; se estiver vazio, os serviços do orçamento. Dá para editar antes de emitir.
 - **Sem resposta:** se a conexão cair, a nota fica em andamento e a OS não aceita outra. **Conferir** pergunta à Receita se a nota existe e, se não existir, reenvia a mesma, sem duplicar.
 - **Certificado:** criptografado (AES-256-GCM) com `NFSE_CHAVE` ou, sem ela, com uma chave derivada de `VAPID_PRIVATE_KEY` (as duas só existem na Vercel, nunca no banco); só o servidor lê. Se a chave usada mudar, é preciso enviar o certificado de novo. A nota continua guardada se a OS for excluída.
+- **Versão do arquivo:** notas novas saem no leiaute 1.02 (NT 009), no teste e na produção. O ambiente de teste recusa a 1.01 com E1235.
 - **Limites atuais:** Simples Nacional (ME/EPP e MEI), serviço prestado em Porto Alegre, sem retenção de ISS. Não emite nota de produto (NF-e).
 - **IBS/CBS:** ME/EPP passa a informar em serviços a partir de 01/03/2027 (Ato Conjunto RFB/CGIBS 27/2026); o sistema bloqueia a emissão se faltarem os códigos.
 
@@ -457,6 +458,8 @@ Em "Só avaliação" e "Precisa de peça" dá para agendar o retorno; sem data d
 **Início (`/inicio`):** abre para todos os papéis. Mostra as visitas de hoje (o técnico vê as dele) e a lista **Precisa de você**, montada em `inicio-pendencias.ts`: visitas passadas em atendimento, visitas vencidas ou cliente ausente sem nova data, orçamentos aguardando resposta, orçamentos sem valor e contas a receber (admin e atendente). Cada item tem o botão que resolve.
 
 **Tela da OS no celular:** `situacao-os.ts` escolhe a frase da situação e o botão principal a partir do status, da visita e do pagamento. Ela não muda regra nenhuma: o botão usa as mesmas ações de visita, etapa e pagamento, e "Mudar situação" abre o controle de status.
+
+**Rota:** os botões de rota do Início, da OS no celular e do Campo abrem o Waze com o endereço do cliente, sem o complemento (`geo.ts`). A posição dos técnicos e do check-in continua no Google Maps, porque serve para ver um ponto, não para ir até ele.
 
 **Campo (`/campo`):**
 
