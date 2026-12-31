@@ -7,8 +7,13 @@ import { ImageIcon, PenLine, Link2 } from "lucide-react";
 import { OsStatusControl } from "@/components/os-status-control";
 import { LinhaTempoOs, type EtapaRegistrada } from "@/components/linha-tempo-os";
 import { ReagendarVisita } from "@/components/reagendar-visita";
-import { reagendarVisitaOs } from "../../agenda/actions";
+import { checkinAgendamento, checkoutAgendamento, reagendarVisitaOs } from "../../agenda/actions";
+import { situacaoOs } from "@/lib/situacao-os";
+import { enderecoParaRota } from "@/lib/geo";
+import { textoServico } from "@/lib/visitas-dia";
+import { STATUS_AGENDA_PENDENTE } from "@/lib/alertas";
 import { etapasDisponiveis, type LocalEquipamento } from "@/lib/etapas-os";
+import { OsAbas, OsAbasBarra, OsCabecalhoCelular, OsSituacao } from "@/components/os-celular";
 import { OsShare } from "@/components/os-share";
 import { WhatsAppStatusCliente } from "@/components/whatsapp-status-cliente";
 import { OsFotos } from "@/components/os-fotos";
@@ -32,11 +37,12 @@ import {
   formatHora,
   formatNumeroOS,
   formatTelefone,
+  hojeYmdLocal,
   STATUS_AGENDAMENTO_LABEL,
   TIPO_AGENDAMENTO_LABEL,
 } from "@/lib/format";
 import { carregarEquipamentosOs, textoEquipamentos } from "@/lib/os-equipamentos";
-import { calcValorTotalCliente } from "@/lib/os-valores";
+import { calcValorTotalCliente, resumoFinanceiroOs } from "@/lib/os-valores";
 import { dataFimGarantiaOs, isRetornoGarantia, podeAbrirRetornoGarantia } from "@/lib/os-garantia";
 import { AbrirRetornoGarantia } from "@/components/abrir-retorno-garantia";
 import { podeAprovarOrcamentoEquipe } from "@/lib/portal-aprovacao";
@@ -205,8 +211,119 @@ export default async function OrdemDetalhePage({
     : { data: [] as { id: string; nome: string }[] };
   const pagamentosOs = comPermissao(profile, finResumo.pagamentos, contasFin || []);
 
+  // Visita que ainda vale: a que está em andamento, senão a mais próxima de acontecer
+  const visitasPendentes = (agendamentos || [])
+    .filter((a) => (STATUS_AGENDA_PENDENTE as readonly string[]).includes(a.status))
+    .sort((a, b) => a.data.localeCompare(b.data));
+  const visitaPendente =
+    visitasPendentes.find((a) => a.status === "em_atendimento") ??
+    visitasPendentes.find((a) => a.data >= hojeYmdLocal()) ??
+    visitasPendentes[0] ??
+    null;
+  const situacao = situacaoOs({
+    status: os.status as StatusOS,
+    aprovado: Boolean(os.aprovado),
+    tipoAtendimento: os.tipo_atendimento,
+    localEquipamento: os.local_equipamento ?? "cliente",
+    valorTotal,
+    valorPago: finResumo.valorPago,
+    saldo: finResumo.saldoRestante,
+    visita: visitaPendente,
+    visitasRealizadas: (agendamentos || []).filter((a) => a.status === "realizado").length,
+    hoje: hojeYmdLocal(),
+  });
+  const ctxMensagem = {
+    empresa: config.nome,
+    empresaTelefone: config.telefone,
+    cliente: cliente?.nome,
+    numero: os.numero,
+    status: os.status,
+    valorTotal,
+    portalUrl,
+    equipamento: equips.length ? textoEquipamentos(equips) : null,
+    garantiaDias: os.garantia_dias,
+    tecnico: os.tecnico,
+  };
+  const enderecoCliente =
+    [cliente?.logradouro, cliente?.numero, cliente?.bairro, cliente?.cidade].filter(Boolean).join(", ") || null;
+  const controleStatus = (
+    <OsStatusControl
+      statusAtual={os.status}
+      action={statusAction}
+      transicoesPermitidas={transicoesStatus}
+      saldoRestante={finResumo.saldoRestante}
+      percentualSinalPadrao={config.percentual_sinal_padrao}
+      aprovado={Boolean(os.aprovado)}
+    />
+  );
+
+  const acoesOs = (
+    <div className="flex flex-wrap gap-2">
+      {ehOficina && (
+        <Link href={`/imprimir/etiqueta-os/${id}`} target="_blank" className="btn-secondary">
+          <QrCode className="h-4 w-4" /> Etiqueta QR
+        </Link>
+      )}
+      <Link href={`/imprimir/os/${id}`} target="_blank" className="btn-secondary">
+        <Printer className="h-4 w-4" /> Imprimir / PDF
+      </Link>
+      {podeEditarOs && (
+        <Link href={`/ordens/${id}/editar`} className="btn-primary">
+          <Pencil className="h-4 w-4" /> Editar
+        </Link>
+      )}
+      {podeExcluirOs && (
+        <ConfirmButton
+          action={excluirOrdem.bind(null, id)}
+          className="btn-danger"
+          title="Excluir ordem de serviço"
+          message="Deseja excluir esta ordem de serviço permanentemente? Agendamentos, lançamentos financeiros e todos os dados vinculados serão removidos."
+          confirmLabel="Excluir OS"
+          successMsg="Ordem excluída."
+        >
+          <Trash2 className="h-4 w-4" /> Excluir
+        </ConfirmButton>
+      )}
+    </div>
+  );
+
   return (
-    <div>
+    <OsAbas>
+      <OsCabecalhoCelular
+        numero={os.numero}
+        clienteNome={cliente?.nome ?? null}
+        servico={textoServico(equips[0], os.defeito_relatado)}
+        telefone={cliente?.telefone ?? null}
+        endereco={enderecoParaRota(visitaPendente?.endereco, cliente?.complemento) || enderecoCliente}
+      />
+      <OsSituacao
+        osId={id}
+        situacao={situacao}
+        visita={visitaPendente}
+        osResumo={resumoFinanceiroOs(
+          {
+            valor_itens: Number(os.valor_itens),
+            valor_visita: Number(os.valor_visita),
+            abater_visita: Boolean(os.abater_visita),
+            desconto: Number(os.desconto),
+            acrescimo: Number(os.acrescimo),
+            motivo_atendimento: os.motivo_atendimento,
+            aprovado: Boolean(os.aprovado),
+            tipo_atendimento: os.tipo_atendimento,
+          },
+          { valorPago: finResumo.valorPago }
+        )}
+        percentualSinalPadrao={config.percentual_sinal_padrao}
+        podeEditar={podeEditarOs}
+        checkin={visitaPendente ? checkinAgendamento.bind(null, visitaPendente.id) : undefined}
+        checkout={visitaPendente ? checkoutAgendamento.bind(null, visitaPendente.id) : undefined}
+        reagendar={reagendarVisitaOs.bind(null, id)}
+        telefone={cliente?.telefone ?? null}
+        ctxMensagem={ctxMensagem}
+      >
+        {controleStatus}
+      </OsSituacao>
+      <div className="mt-4 empty:hidden lg:mt-0">
       {receitaSemAprovacao && (
         <div className="mb-4 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
           Há receita pendente no financeiro sem orçamento aprovado. Reaprove o orçamento ou cancele o lançamento manualmente.
@@ -237,46 +354,22 @@ export default async function OrdemDetalhePage({
           . Custo registrado como prejuízo; informe o pagamento do cliente no check-out ou no quadro Financeiro desta OS.
         </div>
       )}
+      </div>
+      <div className="hidden lg:block">
       <PageHeader
         title={`Ordem ${formatNumeroOS(os.numero)}`}
         subtitle={`Aberta em ${formatDateTime(os.data_abertura)}${ehOficina ? " · Oficina" : ""}${retornoGarantia ? " · Retorno garantia" : ""}`}
         eyebrow={retornoGarantia ? "Retorno em garantia" : undefined}
-        action={
-          <div className="flex flex-wrap gap-2">
-            {ehOficina && (
-              <Link href={`/imprimir/etiqueta-os/${id}`} target="_blank" className="btn-secondary">
-                <QrCode className="h-4 w-4" /> Etiqueta QR
-              </Link>
-            )}
-            <Link href={`/imprimir/os/${id}`} target="_blank" className="btn-secondary">
-              <Printer className="h-4 w-4" /> Imprimir / PDF
-            </Link>
-            {podeEditarOs && (
-              <Link href={`/ordens/${id}/editar`} className="btn-primary">
-                <Pencil className="h-4 w-4" /> Editar
-              </Link>
-            )}
-            {podeExcluirOs && (
-              <ConfirmButton
-                action={excluirOrdem.bind(null, id)}
-                className="btn-danger"
-                title="Excluir ordem de serviço"
-                message="Deseja excluir esta ordem de serviço permanentemente? Agendamentos, lançamentos financeiros e todos os dados vinculados serão removidos."
-                confirmLabel="Excluir OS"
-                successMsg="Ordem excluída."
-              >
-                <Trash2 className="h-4 w-4" /> Excluir
-              </ConfirmButton>
-            )}
-          </div>
-        }
+        action={acoesOs}
       />
+      </div>
+      <OsAbasBarra />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Conteúdo principal */}
-        <div className="space-y-6 lg:col-span-2">
+        <div className="flex flex-col gap-4 lg:col-span-2 lg:gap-6">
           {/* Cliente e equipamento */}
-          <div className="card p-5">
+          <div data-aba="orcamento" className="card order-3 p-5 lg:order-none">
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
               <div>
                 <h3 className="mb-2 text-xs font-semibold uppercase text-slate-400">Cliente</h3>
@@ -326,7 +419,7 @@ export default async function OrdemDetalhePage({
           </div>
 
           {/* Atendimento */}
-          <div className="card p-5">
+          <div data-aba="orcamento" className="card order-2 p-5 lg:order-none">
             <h3 className="mb-3 text-sm font-semibold text-slate-700">Atendimento</h3>
             <dl className="space-y-3 text-sm">
               <Campo titulo="Defeito relatado" valor={os.defeito_relatado} />
@@ -339,11 +432,26 @@ export default async function OrdemDetalhePage({
           </div>
 
           {/* Itens */}
-          <div className="card">
+          <div data-aba="orcamento" className="card order-1 lg:order-none">
             <div className="border-b border-slate-200 px-5 py-4">
               <h3 className="font-semibold text-slate-900">Serviços e peças</h3>
             </div>
-            <div className="overflow-x-auto">
+            <ul className="divide-y divide-slate-200 px-5 lg:hidden">
+              {(itens || []).map((it) => (
+                <li key={it.id} className="flex justify-between gap-3 py-3">
+                  <span className="min-w-0">
+                    {it.descricao}
+                    <span className="block text-sm text-slate-600">
+                      {it.tipo === "peca" ? "Peça" : "Serviço"}
+                      {Number(it.quantidade) !== 1 && `, ${it.quantidade} × ${formatCurrency(it.valor_unitario)}`}
+                    </span>
+                  </span>
+                  <span className="shrink-0 font-medium">{formatCurrency(it.subtotal)}</span>
+                </li>
+              ))}
+              {(!itens || itens.length === 0) && <li className="py-4 text-slate-600">Nenhum serviço ou peça ainda.</li>}
+            </ul>
+            <div className="hidden overflow-x-auto lg:block">
               <table className="table-base">
                 <thead>
                   <tr>
@@ -382,6 +490,14 @@ export default async function OrdemDetalhePage({
                 desconto={Number(os.desconto)}
                 acrescimo={Number(os.acrescimo)}
               />
+              {podeEditarOs && (
+                <Link
+                  href={`/ordens/${id}/editar`}
+                  className="btn-toque mt-4 border border-slate-300 bg-white text-slate-900 lg:hidden"
+                >
+                  <Pencil className="h-5 w-5" /> Alterar
+                </Link>
+              )}
               {mostrarLucro && (
               <div className="mt-3 space-y-1 rounded-lg bg-slate-50 p-3 text-xs">
                 <Linha titulo="Custo total (peças/serviços)" valor={formatCurrency(os.custo_total || 0)} />
@@ -398,25 +514,18 @@ export default async function OrdemDetalhePage({
         </div>
 
         {/* Lateral */}
-        <div className="space-y-6">
-          <div className="card p-5">
+        <div className="flex flex-col gap-4 lg:gap-6">
+          <div className="card hidden p-5 lg:block">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-sm font-semibold text-slate-700">Status</h3>
               <StatusBadge status={os.status} />
             </div>
-            <OsStatusControl
-              statusAtual={os.status}
-              action={statusAction}
-              transicoesPermitidas={transicoesStatus}
-              saldoRestante={finResumo.saldoRestante}
-              percentualSinalPadrao={config.percentual_sinal_padrao}
-              aprovado={Boolean(os.aprovado)}
-            />
+            {controleStatus}
           </div>
 
           {["cliente_ausente", "em_roteiro", "aprovada", "aguardando_peca", "em_execucao", "aguardando_aprovacao"].includes(os.status) &&
             os.tipo_atendimento === "domicilio" && (
-              <div className="card flex items-center justify-between gap-2 p-4">
+              <div className="card hidden items-center justify-between gap-2 p-4 lg:flex">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-slate-700">Visita</p>
                   <p className="text-xs text-slate-500">
@@ -436,6 +545,7 @@ export default async function OrdemDetalhePage({
               </div>
             )}
 
+          <div data-aba="historico">
           <LinhaTempoOs
             etapas={etapasOs || []}
             disponiveis={etapasDisponiveis({
@@ -467,9 +577,10 @@ export default async function OrdemDetalhePage({
               garantiaDias: os.garantia_dias,
             }}
           />
+          </div>
 
           {/* Enviar ao cliente */}
-          <div className="card p-5">
+          <div data-aba="orcamento" className="card p-5">
             <h3 className="mb-3 text-sm font-semibold text-slate-700">Enviar ao cliente</h3>
             <OsShare
               numero={os.numero}
@@ -523,7 +634,7 @@ export default async function OrdemDetalhePage({
           </div>
 
           {/* Fotos / anexos */}
-          <div className="card p-5">
+          <div data-aba="fotos" className="card p-5">
             <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-700">
               <ImageIcon className="h-4 w-4" /> Fotos do equipamento
             </h3>
@@ -531,7 +642,7 @@ export default async function OrdemDetalhePage({
           </div>
 
           {/* Assinatura técnico — sempre */}
-          <div className="card p-5">
+          <div data-aba="fotos" className="card p-5">
             <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-700">
               <PenLine className="h-4 w-4" /> Assinatura do técnico
             </h3>
@@ -546,7 +657,7 @@ export default async function OrdemDetalhePage({
           </div>
 
           {/* Assinatura cliente */}
-          <div className="card p-5">
+          <div data-aba="orcamento" className="card p-5">
             <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-700">
               <PenLine className="h-4 w-4" /> Assinatura do cliente
             </h3>
@@ -559,7 +670,7 @@ export default async function OrdemDetalhePage({
           </div>
 
           {/* Agenda vinculada (automática) */}
-          <div className="card p-5">
+          <div data-aba="historico" className="card p-5">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-sm font-semibold text-slate-700">Agenda do técnico</h3>
               <Link href="/agenda" className="text-xs text-brand-600 hover:underline">Ver agenda completa</Link>
@@ -592,7 +703,7 @@ export default async function OrdemDetalhePage({
 
           {/* Cliente ausente — técnico */}
           {podeRegistrarAusente && (
-            <div className="card border-amber-200 p-5">
+            <div data-aba="historico" className="card border-amber-200 p-5">
               <h3 className="mb-3 text-sm font-semibold text-amber-800">Cliente ausente</h3>
               <OsClienteAusente
                 osId={id}
@@ -603,7 +714,7 @@ export default async function OrdemDetalhePage({
           )}
 
           {os.status === "cliente_ausente" && (
-            <div className="card border-rose-200 bg-rose-50/50 p-5">
+            <div data-aba="historico" className="card border-rose-200 bg-rose-50/50 p-5">
               <h3 className="mb-2 text-sm font-semibold text-rose-800">Registro — cliente ausente</h3>
               {os.cliente_ausente_registrado_at && (
                 <p className="mb-2 text-xs text-slate-500">
@@ -642,7 +753,7 @@ export default async function OrdemDetalhePage({
           )}
 
           {/* Financeiro */}
-          <div className="card p-5">
+          <div data-aba="pagamento" className="card p-5">
             <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-700">
               <DollarSign className="h-4 w-4" /> Financeiro
             </h3>
@@ -769,10 +880,12 @@ export default async function OrdemDetalhePage({
             )}
           </div>
 
-          <NotaFiscalOs os={os} itens={itens || []} cliente={cliente} empresa={config.nome} />
+          <div data-aba="pagamento" className="empty:hidden">
+            <NotaFiscalOs os={os} itens={itens || []} cliente={cliente} empresa={config.nome} />
+          </div>
 
           {podeAbrirRetornoGarantiaBtn && fimGarantia && (
-            <div className="card p-5">
+            <div data-aba="historico" className="card p-5">
               <AbrirRetornoGarantia
                 osId={id}
                 action={abrirRetornoGarantia}
@@ -782,7 +895,7 @@ export default async function OrdemDetalhePage({
           )}
 
           {/* Histórico */}
-          <div className="card p-5">
+          <div data-aba="historico" className="card p-5">
             <h3 className="mb-3 text-sm font-semibold text-slate-700">Histórico</h3>
             <ol className="space-y-3">
               {(historico || []).map((h) => (
@@ -795,7 +908,12 @@ export default async function OrdemDetalhePage({
             </ol>
           </div>
 
-          <div className="card p-5 text-sm text-slate-600">
+          <div data-aba="historico" className="card p-5 lg:hidden">
+            <h3 className="mb-3 text-sm font-semibold text-slate-700">Mais ações</h3>
+            {acoesOs}
+          </div>
+
+          <div data-aba="historico" className="card p-5 text-sm text-slate-600">
             <p><span className="font-medium">Técnico:</span> {os.tecnico || "-"}</p>
             <p>
               <span className="font-medium">Visita:</span> {formatDate(os.data_previsao)}
@@ -806,7 +924,7 @@ export default async function OrdemDetalhePage({
           </div>
         </div>
       </div>
-    </div>
+    </OsAbas>
   );
 }
 

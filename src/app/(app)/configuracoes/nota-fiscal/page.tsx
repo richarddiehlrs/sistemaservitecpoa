@@ -1,5 +1,6 @@
 import { PageHeader } from "@/components/ui";
 import { ActionForm } from "@/components/use-action";
+import { CertificadoForm } from "@/components/certificado-form";
 import { ConfirmButton } from "@/components/confirm-button";
 import { GerarChave } from "@/components/gerar-chave";
 import { requirePermissao } from "@/lib/auth-guard";
@@ -80,27 +81,7 @@ export default async function NotaFiscalConfigPage() {
                 </ConfirmButton>
               </div>
             )}
-            <ActionForm
-              action={enviarCertificado}
-              successMsg="Certificado guardado."
-              resetOnSuccess
-              className="grid gap-3 sm:grid-cols-2"
-            >
-              <div>
-                <label className="label" htmlFor="certificado">Arquivo (.pfx ou .p12)</label>
-                <input id="certificado" name="certificado" type="file" required className="input" />
-              </div>
-              <div>
-                <label className="label" htmlFor="senha">Senha do certificado</label>
-                <input id="senha" name="senha" type="password" autoComplete="off" required className="input" />
-              </div>
-              <div className="sm:col-span-2">
-                <button className="btn-primary">{cert ? "Trocar certificado" : "Enviar certificado"}</button>
-                <p className="mt-2 text-xs text-slate-500">
-                  O arquivo e a senha ficam criptografados e nunca aparecem na tela de novo.
-                </p>
-              </div>
-            </ActionForm>
+            <CertificadoForm action={enviarCertificado} rotulo={cert ? "Trocar certificado" : "Enviar certificado"} />
           </>
         )}
       </div>
@@ -115,15 +96,13 @@ export default async function NotaFiscalConfigPage() {
             opcoes={[["", "Escolha"], ["1", "Tudo pelo Simples"], ["2", "ISS fora do Simples"], ["3", "Tudo fora do Simples"]]} />
           <Campo nome="c_trib_nac" rotulo="Código de tributação nacional (6 números)" valor={c.c_trib_nac} />
           <Campo nome="p_tot_trib_sn" rotulo="Percentual aproximado de tributos (ME/EPP)" valor={c.p_tot_trib_sn} />
-          <Campo nome="inscricao_municipal" rotulo="Inscrição municipal (se o contador pedir)" valor={c.inscricao_municipal} />
+          <Campo nome="inscricao_municipal" rotulo="Inscrição municipal" valor={c.inscricao_municipal} />
           <Campo nome="c_trib_mun" rotulo="Código municipal (3 números, se houver)" valor={c.c_trib_mun} />
           <Campo nome="c_nbs" rotulo="Código NBS (9 números)" valor={c.c_nbs} />
           <Campo nome="serie" rotulo="Série" valor={c.serie} />
           <Campo nome="ibs_cst" rotulo="IBS/CBS: CST (desde 01/03/2027)" valor={c.ibs_cst} />
           <Campo nome="ibs_c_class_trib" rotulo="IBS/CBS: classificação (desde 01/03/2027)" valor={c.ibs_c_class_trib} />
           <Campo nome="ibs_c_ind_op" rotulo="IBS/CBS: indicador da operação (desde 01/03/2027)" valor={c.ibs_c_ind_op} />
-          <Selecao nome="versao_leiaute" rotulo="Modelo do arquivo" valor={c.versao_leiaute}
-            opcoes={[["1.01", "1.01"], ["1.02", "1.02 (novo)"]]} />
           <div className="sm:col-span-2">
             <button className="btn-primary">Salvar dados fiscais</button>
           </div>

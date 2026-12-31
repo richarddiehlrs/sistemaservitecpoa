@@ -16,6 +16,7 @@ export function CheckinButtons({
   permitirRetorno = false,
   osResumo = null,
   percentualSinalPadrao = 50,
+  grande = false,
 }: {
   agendamento: { status: string; checkin_at: string | null; checkout_at: string | null };
   checkinAction: (formData: FormData) => Promise<ActionResult>;
@@ -23,6 +24,8 @@ export function CheckinButtons({
   permitirRetorno?: boolean;
   osResumo?: OsResumoCheckout | null;
   percentualSinalPadrao?: number;
+  /** Botão grande do celular, com "Iniciar visita" e "Encerrar visita". */
+  grande?: boolean;
 }) {
   const [pending, start] = useTransition();
   const [modalCheckout, setModalCheckout] = useState(false);
@@ -31,6 +34,7 @@ export function CheckinButtons({
 
   if (["cancelado", "realizado", "reagendado"].includes(agendamento.status)) return null;
 
+  const icone = grande ? "h-5 w-5" : "h-3.5 w-3.5";
   const podeCheckin = !agendamento.checkin_at;
   const podeCheckout = !!agendamento.checkin_at && !agendamento.checkout_at;
   if (!podeCheckin && !podeCheckout) return null;
@@ -61,17 +65,17 @@ export function CheckinButtons({
 
   return (
     <>
-      <div className="flex shrink-0 gap-1">
+      <div className={grande ? "flex flex-1" : "flex shrink-0 gap-1"}>
         {podeCheckin && (
           <button
             type="button"
             disabled={pending}
             onClick={() => executar(checkinAction)}
-            className="btn-primary px-2 py-1.5 text-xs"
+            className={grande ? "btn-toque bg-brand-700 text-white" : "btn-primary px-2 py-1.5 text-xs"}
             title="Check-in com localização GPS"
           >
-            {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LogIn className="h-3.5 w-3.5" />}
-            Check-in
+            {pending ? <Loader2 className={`${icone} animate-spin`} /> : !grande && <LogIn className={icone} />}
+            {grande ? "Iniciar visita" : "Check-in"}
           </button>
         )}
         {podeCheckout && (
@@ -79,11 +83,11 @@ export function CheckinButtons({
             type="button"
             disabled={pending}
             onClick={() => setModalCheckout(true)}
-            className="btn-secondary px-2 py-1.5 text-xs"
+            className={grande ? "btn-toque bg-brand-700 text-white" : "btn-secondary px-2 py-1.5 text-xs"}
             title="Check-out — informar resultado da visita"
           >
-            {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LogOut className="h-3.5 w-3.5" />}
-            Check-out
+            {pending ? <Loader2 className={`${icone} animate-spin`} /> : !grande && <LogOut className={icone} />}
+            {grande ? "Encerrar visita" : "Check-out"}
           </button>
         )}
       </div>

@@ -77,7 +77,7 @@ export default async function AgendaPage({
   const supabase = await createClient();
   let queryAgenda = supabase
     .from("agendamentos")
-    .select("*, clientes(nome, telefone), ordens_servico(numero, status, valor_itens, valor_visita, abater_visita, desconto, acrescimo, motivo_atendimento, aprovado)")
+    .select("*, clientes(nome, telefone), ordens_servico(numero, status, valor_itens, valor_visita, abater_visita, desconto, acrescimo, motivo_atendimento, aprovado, tipo_atendimento)")
     .gte("data", ymd(segunda))
     .lte("data", ymd(domingo))
     .order("hora_inicio", { ascending: true });
@@ -315,6 +315,7 @@ function CardAgendamento({
     acrescimo?: number;
     motivo_atendimento?: string;
     aprovado?: boolean;
+    tipo_atendimento?: string;
   } | null;
   const cancelado = a.status === "cancelado";
   const reagendado = a.status === "reagendado";
@@ -415,6 +416,7 @@ function CardAgendamento({
                     acrescimo: Number(os.acrescimo) || 0,
                     motivo_atendimento: os.motivo_atendimento,
                     aprovado: Boolean(os.aprovado),
+                    tipo_atendimento: os.tipo_atendimento,
                     },
                     { valorPago }
                   )

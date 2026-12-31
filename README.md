@@ -54,7 +54,7 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 - Ícone de QR na barra superior; busca global aceita código/URL do QR.
 
 **Gestão:**
-- Lista com filtros por status, busca e coluna de técnico.
+- Lista com filtros por status, coluna de técnico e busca por cliente, telefone, endereço, produto, defeito ou número da OS. Ignora acentos e aceita combinar palavras ("geladeira maria").
 - **Exclusão em cascata** (só administrador) — remove agendamentos, lançamentos financeiros, pagamentos e dados vinculados. É bloqueada se houver pagamento conciliado com o banco.
 - Edição e exclusão de lançamentos no financeiro.
 
@@ -74,6 +74,17 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 - **Agendar devolução** do aparelho pronto na oficina (administrador e atendente, pela OS).
 - Filtro por técnico; link direto para a OS em cada card.
 
+### Início (`/inicio`)
+- Tela de abertura de todos os logins, no celular e no computador.
+- **Visitas de hoje:** a próxima em destaque, com rota no Waze e iniciar ou encerrar visita. O técnico vê as dele.
+- **Precisa de você:** visitas sem encerrar ou para remarcar, orçamentos parados e valores a receber (este só para admin e atendente).
+- Atalhos: nova OS, despesa e ler etiqueta.
+
+### No celular
+- Menu fixo embaixo: Início, Agenda, Ordens, Clientes e Mais (abre o menu completo).
+- **Ordens** em cartões, com busca no topo.
+- **Tela da OS:** ligar, mensagem e rota no Waze; situação atual com o próximo passo em um botão; "Mudar situação" para trocar o status à mão; abas Orçamento, Fotos, Pagamento e Histórico. No computador a tela da OS continua em colunas.
+
 ### Campo (técnicos e admin)
 
 **Técnico (`/campo`):**
@@ -81,11 +92,10 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 - Atalhos: nova OS, despesa, escanear e agenda.
 - Pendências: OS atrasadas, visitas sem check-in e OS sem assinatura.
 - **Minhas OS (`/campo/ordens`)** em abas: em aberto, atrasadas, sem assinatura, cliente ausente e concluídas (30 dias).
-- Check-out com quatro resultados: serviço concluído, só avaliação, precisa de peça ou aparelho levado para a oficina. Na mesma tela dá para marcar que o cliente aprovou o orçamento e registrar o pagamento.
+- Check-out com quatro resultados: serviço concluído, só avaliação, precisa de peça ou aparelho levado para a oficina. Se o orçamento ainda não foi aprovado, é preciso responder se o cliente aprovou. Dá para registrar o pagamento na mesma tela, e o resumo mostra para onde a ordem vai antes de confirmar.
 - **Despesas de campo:** categoria, foto do comprovante, km, litros e OS opcional. Entram já pagas no financeiro. Sem sinal, ficam guardadas no celular e são enviadas depois, sem duplicar.
 - Compartilhamento de GPS em tempo real.
 - **Pull-to-refresh** para atualizar dados no celular.
-- Login redireciona para `/campo`.
 
 **Admin / atendente (Central de campo):**
 - Mapa com última posição GPS dos técnicos.
@@ -131,7 +141,7 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 - Configurações da empresa (logo, termos, mensagem WhatsApp, comissão, percentual de sinal, início do controle financeiro).
 - Usuários com papéis: **admin**, **atendente**, **tecnico**.
 - **Manutenção** (`/manutencao`, só administrador) — reparo de OS inconsistentes, limpeza de agendamentos e lançamentos órfãos e **encerramento em lote de OS antigas** (`/manutencao/encerrar-antigas`).
-- Busca global (clientes, OS por número; aceita QR/código colado).
+- Busca global: clientes e OS, pelos mesmos campos da lista de ordens. Enter abre a primeira OS; QR ou link colado abre direto.
 
 ### Alertas e notificações (centro profissional)
 
@@ -252,6 +262,7 @@ npm install
 | 42 | `0042_realtime_operacao.sql` | Atualização das telas em tempo real |
 | 43 | `0043_reagendamento.sql` | Reagendamento de visita |
 | 44 | `0044_tecnico_edita_cliente.sql` | Técnico edita os clientes das OS dele |
+| 45 | `0045_seguranca_acessos.sql` | Fecha acessos sem login e corta o acesso de usuário desativado |
 | 50 | `0050_nota_fiscal.sql` | Nota fiscal de serviço (NFS-e): dados fiscais, certificado e notas |
 
    > **Banco já em uso:** faça um backup antes da `0037`. Ela alinha pagamentos antigos ao livro, remove visitas duplicadas e registra os ajustes em `financeiro_migracao_0037_log`.
@@ -304,7 +315,7 @@ Ou: `npx web-push generate-vapid-keys`
 npm run dev
 ```
 
-Acesse http://localhost:3000 — técnicos → `/campo`; demais papéis → `/dashboard`.
+Acesse http://localhost:3000 — todos os papéis abrem em `/inicio`.
 
 ---
 
@@ -348,6 +359,10 @@ src/
     fluxo-caixa.ts         # Realizado e previsto
     conciliacao.ts         # Sugestões de conciliação bancária
     extrato/               # Leitura de extrato OFX, CSV e PDF
+    situacao-os.ts         # Situação e próximo passo da OS no celular
+    inicio-pendencias.ts   # Lista "Precisa de você"
+    visitas-dia.ts         # Visitas do dia (Início e Campo)
+    previa-checkout.ts     # Prévia do status no check-out
     fila-offline.ts        # Despesas guardadas no celular sem sinal
     corte-financeiro.ts    # Encerramento de OS antigas
     mensagens-cliente.ts   # Textos de WhatsApp
@@ -359,6 +374,8 @@ src/
     pix.ts / qrcode.ts     # QR PIX e imagens QR
   types/database.ts
   components/
+    nav-mobile.tsx         # Menu de baixo no celular
+    os-celular.tsx         # Cabeçalho, situação e abas da OS no celular
     notifications.tsx      # Sino com Realtime
     painel-atendimentos.tsx
     preferencias-alertas-form.tsx
@@ -377,6 +394,7 @@ src/
       recibo/[id]/         # Recibo de pagamento
       conciliacao/         # Relatório mensal da conciliação
     (app)/
+      inicio/              # Tela de abertura
       dashboard/
       painel/              # Painel domicílio + oficina
       escanear/            # Leitor QR da OS
@@ -426,6 +444,7 @@ src/
 
 | Rota | Descrição |
 |------|-----------|
+| `/inicio` | Tela de abertura: visitas de hoje e o que precisa de você |
 | `/dashboard` | Visão geral e alertas rápidos |
 | `/painel` | Kanban domicílio + grade oficina |
 | `/ordens` | Lista e gestão de OS |

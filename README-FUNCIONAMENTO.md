@@ -57,9 +57,9 @@ flowchart TB
 
 | Papel | Foco | Home após login |
 |-------|------|-----------------|
-| **admin** | Acesso total | `/dashboard` |
-| **atendente** | Operação + financeiro + relatórios + despesas de campo | `/dashboard` |
-| **tecnico** | Campo, OS próprias, despesas | `/campo` |
+| **admin** | Acesso total | `/inicio` |
+| **atendente** | Operação + financeiro + relatórios + despesas de campo | `/inicio` |
+| **tecnico** | Campo, OS próprias, despesas | `/inicio` |
 
 A matriz de permissões está em `src/lib/permissoes.ts`. O middleware (`src/middleware.ts`) redireciona rotas conforme o papel.
 
@@ -404,6 +404,7 @@ Emissão direta no emissor nacional (Sefin Nacional), com o certificado A1 da em
 - **Descrição sugerida:** o campo **Serviço executado** da OS; se estiver vazio, os serviços do orçamento. Dá para editar antes de emitir.
 - **Sem resposta:** se a conexão cair, a nota fica em andamento e a OS não aceita outra. **Conferir** pergunta à Receita se a nota existe e, se não existir, reenvia a mesma, sem duplicar.
 - **Certificado:** criptografado (AES-256-GCM) com `NFSE_CHAVE` ou, sem ela, com uma chave derivada de `VAPID_PRIVATE_KEY` (as duas só existem na Vercel, nunca no banco); só o servidor lê. Se a chave usada mudar, é preciso enviar o certificado de novo. A nota continua guardada se a OS for excluída.
+- **Versão do arquivo:** notas novas saem no leiaute 1.02 (NT 009), no teste e na produção. O ambiente de teste recusa a 1.01 com E1235.
 - **Limites atuais:** Simples Nacional (ME/EPP e MEI), serviço prestado em Porto Alegre, sem retenção de ISS. Não emite nota de produto (NF-e).
 - **IBS/CBS:** ME/EPP passa a informar em serviços a partir de 01/03/2027 (Ato Conjunto RFB/CGIBS 27/2026); o sistema bloqueia a emissão se faltarem os códigos.
 
@@ -441,15 +442,25 @@ Se o usuário negar a localização, o check-in e o check-out seguem sem GPS. O 
 
 Nenhum resultado vem marcado. Na mesma tela:
 
-- **O cliente aprovou o orçamento aqui no local** aprova antes de aplicar o resultado, então vale a coluna "aprovado".
+- **O cliente aprovou o orçamento aqui no local?** precisa ser respondida quando há orçamento sem aprovação. "Sim" aprova antes de aplicar o resultado, então vale a coluna "aprovado".
 - **O cliente pagou a visita?** aparece se a visita ainda não consta como paga. Orçamento já aprovado não muda de valor: a visita paga só reduz o saldo. Sem aprovação, visita paga abate do reparo e visita não paga soma.
 - **Pagamento** do saldo, todo ou parte. Exige orçamento aprovado e não pode passar do saldo.
+
+Antes de confirmar, o resumo mostra para qual status a ordem vai (`previa-checkout.ts`). Se a regra do check-out mudar em `transicao-os.ts`, mude a prévia junto.
 
 Tudo é conferido antes de gravar. Se só o pagamento falhar no fim, a visita fica finalizada e aparece um aviso para registrar o valor na OS.
 
 Em "Só avaliação" e "Precisa de peça" dá para agendar o retorno; sem data de retorno, a OS fica sem visita marcada.
 
-### 6.3 Campo (`/campo`)
+### 6.3 Início e Campo
+
+**Início (`/inicio`):** abre para todos os papéis. Mostra as visitas de hoje (o técnico vê as dele) e a lista **Precisa de você**, montada em `inicio-pendencias.ts`: visitas passadas em atendimento, visitas vencidas ou cliente ausente sem nova data, orçamentos aguardando resposta, orçamentos sem valor e contas a receber (admin e atendente). Cada item tem o botão que resolve.
+
+**Tela da OS no celular:** `situacao-os.ts` escolhe a frase da situação e o botão principal a partir do status, da visita e do pagamento. Ela não muda regra nenhuma: o botão usa as mesmas ações de visita, etapa e pagamento, e "Mudar situação" abre o controle de status.
+
+**Rota:** os botões de rota do Início, da OS no celular e do Campo abrem o Waze com o endereço do cliente, sem o complemento (`geo.ts`). A posição dos técnicos e do check-in continua no Google Maps, porque serve para ver um ponto, não para ir até ele.
+
+**Campo (`/campo`):**
 
 **Técnico:** visitas do dia, atalhos, pendências, despesas, GPS, pull-to-refresh. As OS ficam em **Minhas OS** (`/campo/ordens`), em abas.
 
@@ -563,7 +574,7 @@ Componente compartilhado: `src/components/os-via-print.tsx`.
 
 ## 11. Banco de dados — migrations
 
-A lista completa, da `0001` à `0044`, mais a `0050` (nota fiscal), está no [README.md](./README.md#configurar-o-supabase). Elas são executadas **à mão** no SQL Editor do Supabase, na ordem; o deploy na Vercel não faz isso.
+A lista completa, da `0001` à `0045`, mais a `0050` (nota fiscal), está no [README.md](./README.md#configurar-o-supabase). Elas são executadas **à mão** no SQL Editor do Supabase, na ordem; o deploy na Vercel não faz isso.
 
 O que deixa de funcionar sem as mais recentes:
 
@@ -577,6 +588,7 @@ O que deixa de funcionar sem as mais recentes:
 | `0042` | Atualização automática das telas |
 | `0043` | Reagendamento de visita |
 | `0044` | Técnico editar os clientes das OS dele |
+| `0045` | Fechar totais do financeiro e lista de fotos para quem não fez login; usuário desativado perde o acesso ao banco |
 | `0050` | Emitir nota fiscal de serviço |
 
 ---
@@ -586,11 +598,15 @@ O que deixa de funcionar sem as mais recentes:
 | Arquivo | Responsabilidade |
 |---------|------------------|
 | `os-valores.ts` | Fórmula do total do cliente |
+| `busca-os.ts` | Busca de OS por cliente, telefone, endereço, produto, defeito ou número |
 | `os-financeiro.ts` | Receita/custo automáticos, sync na edição |
 | `metricas-financeiras.ts` | Cards do Financeiro e dos Relatórios |
 | `transicao-os.ts` · `transicao-status.ts` | Motor e regras de mudança de status |
 | `aprovacao-os.ts` | Aprovação e reaprovação do orçamento |
 | `etapas-os.ts` | Linha do tempo da OS |
+| `situacao-os.ts` | Situação e próximo passo da OS no celular |
+| `inicio-pendencias.ts` · `visitas-dia.ts` | Tela Início |
+| `previa-checkout.ts` | Prévia do status no check-out |
 | `reagendamento.ts` | Motivos de reagendamento |
 | `resultado.ts` | Regra única de resultado e metas |
 | `fluxo-caixa.ts` | Realizado e previsto |
@@ -638,4 +654,4 @@ O sistema foi desenhado para assistência técnica real: visita abatida, custo d
 
 ---
 
-*Última revisão: dezembro de 2026, alinhada ao código até a migration 0044 e a 0050 (nota fiscal). Ao mudar uma regra de negócio ou criar uma migration, atualize este documento na mesma alteração.*
+*Última revisão: dezembro de 2026, alinhada ao código até a migration 0045 e a 0050 (nota fiscal). Ao mudar uma regra de negócio ou criar uma migration, atualize este documento na mesma alteração.*

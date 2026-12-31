@@ -18,8 +18,13 @@ export function abrirCertificado(pfx: Buffer, senha: string): CertificadoA1 {
   let p12: forge.pkcs12.Pkcs12Pfx;
   try {
     p12 = forge.pkcs12.pkcs12FromAsn1(forge.asn1.fromDer(pfx.toString("binary")), false, senha);
-  } catch {
-    throw new Error("Não consegui abrir o certificado. Confira a senha e se o arquivo é .pfx ou .p12.");
+  } catch (e) {
+    const motivo = e instanceof Error ? e.message : "";
+    if (/MAC could not be verified/.test(motivo))
+      throw new Error("A senha do certificado está errada. Pode tentar de novo, ele não bloqueia.");
+    if (/decrypt/i.test(motivo) && /[^\x20-\x7e]/.test(senha))
+      throw new Error("Não consegui abrir um certificado com acento na senha. Exporte o arquivo de novo com uma senha sem acento.");
+    throw new Error("Este arquivo não é um certificado A1. Escolha o que termina em .pfx ou .p12 (o .cer não serve).");
   }
   const { pkcs8ShroudedKeyBag, keyBag, certBag } = forge.pki.oids;
   const bolsas = (tipo: string) => p12.getBags({ bagType: tipo })[tipo] ?? [];
