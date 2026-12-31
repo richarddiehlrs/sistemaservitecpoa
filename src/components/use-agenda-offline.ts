@@ -5,7 +5,19 @@ import type { VisitaCampoDia } from "@/lib/visitas-dia";
 
 type CacheAgenda = { savedAt: string; visitas: VisitaCampoDia[] };
 
-const cacheKey = (userId: string, hoje: string) => `servitec-campo-agenda-${userId}-${hoje}`;
+const PREFIXO = "servitec-campo-agenda-";
+const cacheKey = (userId: string, hoje: string) => `${PREFIXO}${userId}-${hoje}`;
+
+/** Apaga as agendas guardadas no aparelho (ao sair). Não mexe nas despesas ainda não enviadas. */
+export function limparAgendaOffline() {
+  try {
+    for (const chave of Object.keys(localStorage)) {
+      if (chave.startsWith(PREFIXO)) localStorage.removeItem(chave);
+    }
+  } catch {
+    /* modo privado */
+  }
+}
 
 function lerCache(userId: string, hoje: string): CacheAgenda | null {
   if (typeof window === "undefined") return null;

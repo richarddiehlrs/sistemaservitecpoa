@@ -27,11 +27,9 @@ export async function excluirAnexo(
 ): Promise<ActionResult> {
   return safeAction(async () => {
     const supabase = await createClient();
-    if (path) {
-      await supabase.storage.from("os-fotos").remove([path]);
-    }
     const { error } = await supabase.from("os_anexos").delete().eq("id", id);
     if (error) throw new Error(error.message);
+    if (path) await supabase.storage.from("os-fotos").remove([path]);
     revalidatePath(`/ordens/${osId}`);
   });
 }
