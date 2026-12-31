@@ -23,6 +23,7 @@ import { getConfig } from "@/lib/config";
 import { requireProfile } from "@/lib/auth-guard";
 import { osAtribuidaAoProfile, podeVerLucroOs } from "@/lib/os-acesso";
 import { temPermissao } from "@/lib/permissoes";
+import { hrefEditarCliente } from "@/lib/cliente-edicao";
 import { TURNO_LABEL } from "@/lib/turnos";
 import {
   formatCurrency,
@@ -284,6 +285,14 @@ export default async function OrdemDetalhePage({
                     .filter(Boolean)
                     .join(", ")}
                 </p>
+                {cliente?.id && temPermissao(profile.papel, "clientes_criar") && (
+                  <Link
+                    href={hrefEditarCliente(cliente.id, `/ordens/${id}`)}
+                    className="btn-secondary mt-3"
+                  >
+                    <Pencil className="h-4 w-4" /> Editar cliente
+                  </Link>
+                )}
               </div>
               <div>
                 <h3 className="mb-2 text-xs font-semibold uppercase text-slate-400">
