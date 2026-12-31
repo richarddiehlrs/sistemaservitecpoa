@@ -5,6 +5,8 @@ const config: Config = {
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
+    // As cores dos selos de situação ficam em src/lib/format.ts
+    "./src/lib/**/*.{ts,tsx}",
   ],
   theme: {
     extend: {

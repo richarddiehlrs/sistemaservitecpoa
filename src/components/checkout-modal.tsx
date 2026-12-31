@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Loader2, X } from "lucide-react";
 import { obterPosicaoGps } from "@/lib/geo";
@@ -9,6 +9,8 @@ import { calcValorSinal } from "@/lib/os-pagamentos";
 import { FORMAS_PAGAMENTO } from "@/lib/formas-pagamento";
 import { useToast } from "@/components/toast";
 import { saldoNoCheckout, visitaPendenteDePagamento, type OsResumoCheckout } from "@/lib/os-valores";
+import { previaCheckout } from "@/lib/previa-checkout";
+import { STATUS_OS_LABEL } from "@/lib/format";
 import type { ActionResult } from "@/lib/action-result";
 
 type Resultado = "visita" | "servico_concluido" | "aguardando_peca" | "coletado_oficina";
@@ -32,7 +34,7 @@ export function CheckoutModal({
 }) {
   const [resultado, setResultado] = useState<Resultado | null>(null);
   const [visitaCobrada, setVisitaCobrada] = useState<boolean | null>(null);
-  const [clienteAprovou, setClienteAprovou] = useState(false);
+  const [clienteAprovou, setClienteAprovou] = useState<boolean | null>(null);
   const [clientePagou, setClientePagou] = useState(false);
   const [valorRecebido, setValorRecebido] = useState("");
   const [formaPagamento, setFormaPagamento] = useState("PIX");
@@ -40,13 +42,15 @@ export function CheckoutModal({
   const [retornoData, setRetornoData] = useState(amanhaYmdLocal);
   const [retornoTurno, setRetornoTurno] = useState<"manha" | "tarde" | "dia">("manha");
   const [obsColeta, setObsColeta] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const perguntas = useRef<HTMLDivElement>(null);
   const toast = useToast();
 
   useEffect(() => {
     if (!open) return;
     setResultado(null);
     setVisitaCobrada(null);
-    setClienteAprovou(false);
+    setClienteAprovou(null);
     setClientePagou(false);
     setValorRecebido("");
     setObsColeta("");
@@ -56,6 +60,11 @@ export function CheckoutModal({
     setRetornoTurno("manha");
   }, [open, osResumo]);
 
+  // As perguntas ficam abaixo das opções: mostra que elas apareceram
+  useEffect(() => {
+    if (resultado) perguntas.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [resultado]);
+
   if (!open) return null;
 
   const mostraRetorno =
@@ -64,7 +73,7 @@ export function CheckoutModal({
   const retorno = Boolean(osResumo?.retornoGarantia);
   const temOrcamento = Boolean(osResumo && osResumo.valores.valor_itens > 0);
   const jaAprovado = Boolean(osResumo?.aprovado);
-  const aprovado = jaAprovado || (temOrcamento && clienteAprovou);
+  const aprovado = jaAprovado || (temOrcamento && clienteAprovou === true);
   const perguntaVisita = Boolean(
     osResumo && !retorno && visitaPendenteDePagamento(osResumo.valorVisita, osResumo.valorPago)
   );
@@ -81,6 +90,25 @@ export function CheckoutModal({
     resultado !== "coletado_oficina" &&
     (retorno || (aprovado && saldoExibicao > 0));
 
+  const perguntaAprovacao =
+    resultado !== null && resultado !== "coletado_oficina" && temOrcamento && !jaAprovado;
+  const previa =
+    resultado && osResumo
+      ? previaCheckout({
+          resultado,
+          tipoAtendimento: osResumo.tipoAtendimento,
+          aprovado: resultado === "coletado_oficina" ? jaAprovado : aprovado,
+          temOrcamento,
+          valorVisita: osResumo.valorVisita,
+          visitaPendente: perguntaVisita,
+          visitaPagaAgora: visitaCobrada === true,
+          retornoAgendado: mostraRetorno && agendarRetorno && Boolean(retornoData),
+          saldo: saldoExibicao,
+          recebidoAgora: podeReceber && clientePagou ? parseNumForm(valorRecebido || null) : 0,
+          retornoGarantia: retorno,
+        })
+      : null;
+
   function aplicarValor(v: number) {
     setValorRecebido(String(Math.round(v * 100) / 100));
     setClientePagou(true);
@@ -93,6 +121,10 @@ export function CheckoutModal({
     }
     if (perguntaVisita && visitaCobrada === null) {
       toast.push("Responda se o cliente pagou a visita.", "error");
+      return;
+    }
+    if (perguntaAprovacao && clienteAprovou === null) {
+      toast.push("Responda se o cliente aprovou o orçamento.", "error");
       return;
     }
     const fd = new FormData();
@@ -119,6 +151,7 @@ export function CheckoutModal({
       fd.set("retorno_data", retornoData);
       fd.set("retorno_turno", retornoTurno);
     }
+    setEnviando(true);
     try {
       const pos = await obterPosicaoGps();
       fd.set("lat", String(pos.lat));
@@ -127,7 +160,12 @@ export function CheckoutModal({
     } catch {
       // segue sem GPS
     }
-    const res = await onConfirm(fd);
+    let res: ActionResult;
+    try {
+      res = await onConfirm(fd);
+    } finally {
+      setEnviando(false);
+    }
     if (!res.ok) {
       toast.push(res.error || "Erro ao finalizar visita.", "error");
       return;
@@ -175,7 +213,7 @@ export function CheckoutModal({
     <div className="fixed inset-0 z-[90] flex items-stretch justify-center bg-black/40 sm:items-center sm:p-4">
       <div className="flex h-[100dvh] w-full max-w-md flex-col bg-white shadow-xl sm:h-auto sm:max-h-[90dvh] sm:rounded-2xl">
         <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-          <h3 className="text-lg font-semibold text-slate-900">Finalizar visita</h3>
+          <h3 className="text-[22px] font-extrabold leading-tight text-slate-900">Como terminou a visita?</h3>
           <button
             type="button"
             onClick={onClose}
@@ -186,12 +224,8 @@ export function CheckoutModal({
           </button>
         </div>
         <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-3">
-        <p className="mb-4 text-sm text-slate-600">
-          O que você marcar aqui atualiza a OS e o financeiro.
-        </p>
-
         {osResumo && (
-          <div className="mb-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+          <div className="mb-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
             {osResumo.retornoGarantia ? (
               <p>
                 <strong className="text-orange-800">Retorno em garantia</strong> — informe o que o cliente pagou.
@@ -218,30 +252,16 @@ export function CheckoutModal({
           </div>
         )}
 
-        <div className="space-y-2">
-          <p className="text-sm font-medium text-slate-900">Como terminou?</p>
+        <div className="space-y-2.5">
           {opcoes.map((o) => (
-            <label
-              key={o.valor}
-              className={`flex cursor-pointer gap-3 rounded-lg border p-3 ${
-                resultado === o.valor ? "border-brand-500 bg-brand-50" : "border-slate-200 hover:bg-slate-50"
-              }`}
-            >
-              <input
-                type="radio"
-                name="resultado"
-                checked={resultado === o.valor}
-                onChange={() => setResultado(o.valor)}
-                className="mt-1"
-              />
-              <span>
-                <span className="block font-medium text-slate-900">{o.titulo}</span>
-                <span className="block text-xs text-slate-500">{o.texto}</span>
-              </span>
-            </label>
+            <Escolha key={o.valor} marcada={resultado === o.valor} onClick={() => setResultado(o.valor)}>
+              <span className="block text-[17px] font-bold">{o.titulo}</span>
+              <span className="block text-[15px] text-slate-600">{o.texto}</span>
+            </Escolha>
           ))}
         </div>
 
+        <div ref={perguntas}>
         {resultado === "coletado_oficina" && (
           <input
             value={obsColeta}
@@ -252,61 +272,54 @@ export function CheckoutModal({
         )}
 
         {osResumo && perguntaVisita && (
-          <fieldset className="mt-4 rounded-lg border border-slate-200 p-3">
-            <legend className="px-1 text-sm font-medium text-slate-900">
-              O cliente pagou a visita ({formatCurrency(osResumo.valorVisita)})?
-            </legend>
-            <div className="grid grid-cols-2 gap-2">
-              {[
-                { v: true, t: "Sim, pagou" },
-                { v: false, t: "Ainda não" },
-              ].map(({ v, t }) => (
-                <label
-                  key={t}
-                  className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2.5 text-sm ${
-                    visitaCobrada === v ? "border-brand-500 bg-brand-50 font-medium" : "border-slate-200"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="visita_paga"
-                    checked={visitaCobrada === v}
-                    onChange={() => {
-                      setVisitaCobrada(v);
-                      setClientePagou(false);
-                      setValorRecebido("");
-                    }}
-                  />
-                  {t}
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <Pergunta titulo={`O cliente pagou a visita de ${formatCurrency(osResumo.valorVisita)}?`}>
+            {[
+              { v: true, t: "Sim, pagou" },
+              { v: false, t: "Ainda não" },
+            ].map(({ v, t }) => (
+              <Escolha
+                key={t}
+                curta
+                marcada={visitaCobrada === v}
+                onClick={() => {
+                  setVisitaCobrada(v);
+                  setClientePagou(false);
+                  setValorRecebido("");
+                }}
+              >
+                {t}
+              </Escolha>
+            ))}
+          </Pergunta>
         )}
 
-        {resultado && resultado !== "coletado_oficina" && temOrcamento && !jaAprovado && conta && (
-          <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-slate-800">
-            <input
-              type="checkbox"
-              className="mt-0.5"
-              checked={clienteAprovou}
-              onChange={(e) => {
-                setClienteAprovou(e.target.checked);
-                if (!e.target.checked) setClientePagou(false);
-              }}
-            />
-            <span>
-              O cliente aprovou o orçamento de <strong>{formatCurrency(conta.totalCliente)}</strong> aqui no local
-            </span>
-          </label>
+        {perguntaAprovacao && conta && (
+          <Pergunta titulo={`O cliente aprovou o orçamento de ${formatCurrency(conta.totalCliente)} aqui no local?`}>
+            {[
+              { v: true, t: "Sim, aprovou" },
+              { v: false, t: "Ainda não" },
+            ].map(({ v, t }) => (
+              <Escolha
+                key={t}
+                curta
+                marcada={clienteAprovou === v}
+                onClick={() => {
+                  setClienteAprovou(v);
+                  if (!v) setClientePagou(false);
+                }}
+              >
+                {t}
+              </Escolha>
+            ))}
+          </Pergunta>
         )}
 
         {podeReceber && (
           <div className="mt-4 rounded-lg border border-slate-200 p-3">
-            <label className="flex cursor-pointer items-start gap-3 text-sm text-slate-800">
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-3 font-semibold text-slate-900">
               <input
                 type="checkbox"
-                className="mt-0.5"
+                className="h-5 w-5 shrink-0"
                 checked={clientePagou}
                 onChange={(e) => {
                   setClientePagou(e.target.checked);
@@ -382,19 +395,79 @@ export function CheckoutModal({
             )}
           </div>
         )}
+        </div>
 
         </div>
-        <div className="flex shrink-0 gap-2 border-t border-slate-200 bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <button type="button" onClick={onClose} className="btn-secondary flex-1 py-2.5" disabled={pending}>
-            Cancelar
-          </button>
-          <button type="button" onClick={confirmar} className="btn-primary flex-1 py-2.5" disabled={pending}>
-            {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Confirmar check-out"}
+        <div className="shrink-0 border-t border-slate-200 bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          {previa && (
+            <div
+              role="status"
+              className={`mb-3 rounded-xl px-3.5 py-2.5 text-[15px] ${
+                previa.falta ? "bg-amber-50 text-amber-900" : "bg-[#e8effd] text-brand-900"
+              }`}
+            >
+              {previa.falta ? (
+                previa.falta
+              ) : (
+                <>
+                  {previa.status && (
+                    <span className="block font-bold">
+                      A ordem vai para: {STATUS_OS_LABEL[previa.status] ?? previa.status}
+                      {resultado === "coletado_oficina" ? ", na oficina" : ""}
+                    </span>
+                  )}
+                  {previa.dinheiro}
+                </>
+              )}
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={confirmar}
+            className="btn-toque bg-brand-700 text-white"
+            disabled={pending || enviando}
+          >
+            {pending || enviando ? <Loader2 className="h-5 w-5 animate-spin" /> : "Encerrar visita"}
           </button>
         </div>
       </div>
     </div>,
     document.body
+  );
+}
+
+/** Opção grande, fácil de tocar. */
+function Escolha({
+  marcada,
+  onClick,
+  curta,
+  children,
+}: {
+  marcada: boolean;
+  onClick: () => void;
+  curta?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={marcada}
+      onClick={onClick}
+      className={`w-full rounded-xl border-2 text-slate-900 ${
+        curta ? "min-h-[50px] px-2 text-[15px] font-semibold" : "px-4 py-3 text-left"
+      } ${marcada ? "border-brand-700 bg-[#e8effd]" : "border-slate-300 bg-white"}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function Pergunta({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+  return (
+    <fieldset className="mt-5">
+      <legend className="mb-2 font-bold text-slate-900">{titulo}</legend>
+      <div className="grid grid-cols-2 gap-2">{children}</div>
+    </fieldset>
   );
 }
 
@@ -415,13 +488,13 @@ function PagamentoRapido({
 }) {
   return (
     <div className="mt-2 space-y-2">
-      <div className="flex flex-wrap gap-1">
+      <div className="flex flex-wrap gap-2">
         {botoes.map((b) =>
           b.v > 0 ? (
             <button
               key={b.label}
               type="button"
-              className="rounded-full bg-white px-2 py-0.5 text-[10px] font-medium text-slate-700 ring-1 ring-slate-200"
+              className="min-h-[40px] rounded-xl bg-white px-3 text-sm font-medium text-slate-800 ring-1 ring-slate-300"
               onClick={() => onAplicar(b.v)}
             >
               {b.label} ({formatCurrency(b.v)})

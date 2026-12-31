@@ -6,10 +6,13 @@ import { Search, Loader2, Wrench, User } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { formatNumeroOS, formatTelefone, STATUS_OS_LABEL } from "@/lib/format";
 import { extrairReferenciaOs } from "@/lib/os-scan";
+import { carregarOsParaBusca, filtrarOs, type OsEncontrada } from "@/lib/busca-os";
 import type { Papel } from "@/lib/permissoes";
 
 type CliRes = { id: string; nome: string; telefone: string | null };
-type OsRes = { id: string; numero: number; status: string; clientes?: { nome?: string } | null };
+
+/** Tempo que a lista de OS fica guardada enquanto a pessoa digita. */
+const VALIDADE_LISTA_MS = 30_000;
 
 function filtroTecnicoOr(papel?: Papel, userId?: string, userNome?: string): string | null {
   if (papel !== "tecnico" || !userId) return null;
@@ -34,9 +37,9 @@ export function GlobalSearch({
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [clientes, setClientes] = useState<CliRes[]>([]);
-  const [ordens, setOrdens] = useState<OsRes[]>([]);
+  const [ordens, setOrdens] = useState<OsEncontrada[]>([]);
   const ref = useRef<HTMLDivElement>(null);
-  const deb = useRef<ReturnType<typeof setTimeout>>();
+  const lista = useRef<{ em: number; dados: Promise<OsEncontrada[]> } | null>(null);
   const filtroTecnico = filtroTecnicoOr(papel, userId, userNome);
 
   useEffect(() => {
@@ -56,29 +59,27 @@ export function GlobalSearch({
     }
     setLoading(true);
     setOpen(true);
-    clearTimeout(deb.current);
-    deb.current = setTimeout(async () => {
+    let ativo = true;
+    const timer = setTimeout(async () => {
+      // QR ou link colado abre a OS direto. Número digitado não: pode ser o começo de um telefone.
       const refOs = extrairReferenciaOs(q);
-      if (refOs) {
-        let osRef =
-          refOs.tipo === "id"
-            ? supabase.from("ordens_servico").select("id, numero, status, clientes(nome)").eq("id", refOs.valor).limit(1)
-            : supabase
-                .from("ordens_servico")
-                .select("id, numero, status, clientes(nome)")
-                .eq("numero", refOs.valor)
-                .limit(1);
+      if (refOs?.tipo === "id") {
+        let osRef = supabase.from("ordens_servico").select("id").eq("id", refOs.valor).limit(1);
         if (filtroTecnico) osRef = osRef.or(filtroTecnico);
         const { data } = await osRef;
+        if (!ativo) return;
         if (data?.[0]) {
           go(`/ordens/${data[0].id}`);
           return;
         }
       }
 
-      const term = `%${q.trim()}%`;
-      const numero = parseInt(q.replace(/\D/g, ""), 10);
+      if (!lista.current || Date.now() - lista.current.em > VALIDADE_LISTA_MS) {
+        lista.current = { em: Date.now(), dados: carregarOsParaBusca(supabase, { filtroTecnico }) };
+      }
 
+      // Vírgula e parênteses são separadores no filtro .or() do Supabase
+      const term = `%${q.trim().replace(/[,()"\\]/g, "%")}%`;
       const cliReq = supabase
         .from("clientes")
         .select("id, nome, telefone")
@@ -86,26 +87,23 @@ export function GlobalSearch({
         .order("nome")
         .limit(5);
 
-      let osReq =
-        !Number.isNaN(numero) && numero > 0
-          ? supabase
-              .from("ordens_servico")
-              .select("id, numero, status, clientes(nome)")
-              .eq("numero", numero)
-              .limit(5)
-          : supabase
-              .from("ordens_servico")
-              .select("id, numero, status, clientes(nome)")
-              .order("data_abertura", { ascending: false })
-              .limit(3);
-
-      if (filtroTecnico) osReq = osReq.or(filtroTecnico);
-
-      const [cli, os] = await Promise.all([cliReq, osReq]);
+      const [cli, os] = await Promise.all([
+        cliReq,
+        lista.current.dados.catch(() => {
+          lista.current = null;
+          return [] as OsEncontrada[];
+        }),
+      ]);
+      if (!ativo) return;
       setClientes((cli.data as CliRes[]) || []);
-      setOrdens((os.data as unknown as OsRes[]) || []);
+      setOrdens(filtrarOs(os, q).slice(0, 6));
       setLoading(false);
     }, 250);
+    return () => {
+      ativo = false;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, supabase, filtroTecnico]);
 
   function go(href: string) {
@@ -123,7 +121,10 @@ export function GlobalSearch({
         value={q}
         onChange={(e) => setQ(e.target.value)}
         onFocus={() => q && setOpen(true)}
-        placeholder={papel === "tecnico" ? "Buscar minhas OS ou cliente..." : "Buscar OS, cliente ou telefone..."}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !loading && ordens[0]) go(`/ordens/${ordens[0].id}`);
+        }}
+        placeholder={papel === "tecnico" ? "Buscar minhas OS ou cliente..." : "Cliente, telefone, endereço ou produto"}
         className="input pl-9"
       />
       {loading && <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-slate-400" />}

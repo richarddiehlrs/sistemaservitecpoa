@@ -13,6 +13,9 @@ export type EtapaOs =
   | "saiu_entrega"
   | "entregue";
 
+/** Pede para a linha do tempo já abrir o registro de uma etapa (`detail` = etapa). */
+export const EVENTO_ESCOLHER_ETAPA = "os-escolher-etapa";
+
 export type LocalEquipamento = "cliente" | "oficina" | "transito" | "entregue";
 
 export const LOCAL_LABEL: Record<LocalEquipamento, string> = {
