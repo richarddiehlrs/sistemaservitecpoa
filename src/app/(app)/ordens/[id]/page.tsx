@@ -52,9 +52,12 @@ import { OsFinanceiroResumo } from "@/components/os-financeiro-resumo";
 import { PagamentosLista } from "@/components/pagamentos-lista";
 import { comPermissao } from "@/lib/pagamentos-permissao";
 import { RegistrarPagamentoOs } from "@/components/registrar-pagamento-os";
+import { NotaFiscalOs } from "@/components/nota-fiscal-os";
 import { resumoFinanceiroOsCompleto } from "@/lib/os-pagamentos";
 
 export const dynamic = "force-dynamic";
+// A emissão da nota fiscal espera a resposta da Receita.
+export const maxDuration = 60;
 
 export default async function OrdemDetalhePage({
   params,
@@ -765,6 +768,8 @@ export default async function OrdemDetalhePage({
               </p>
             )}
           </div>
+
+          <NotaFiscalOs os={os} itens={itens || []} cliente={cliente} empresa={config.nome} />
 
           {podeAbrirRetornoGarantiaBtn && fimGarantia && (
             <div className="card p-5">

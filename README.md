@@ -252,6 +252,7 @@ npm install
 | 42 | `0042_realtime_operacao.sql` | Atualização das telas em tempo real |
 | 43 | `0043_reagendamento.sql` | Reagendamento de visita |
 | 44 | `0044_tecnico_edita_cliente.sql` | Técnico edita os clientes das OS dele |
+| 50 | `0050_nota_fiscal.sql` | Nota fiscal de serviço (NFS-e): dados fiscais, certificado e notas |
 
    > **Banco já em uso:** faça um backup antes da `0037`. Ela alinha pagamentos antigos ao livro, remove visitas duplicadas e registra os ajustes em `financeiro_migracao_0037_log`.
 
@@ -280,6 +281,7 @@ cp .env.example .env.local
 | `VAPID_PRIVATE_KEY` | Push | Chave privada Web Push |
 | `VAPID_SUBJECT` | Push | `mailto:seu@email.com` |
 | `SUPABASE_SERVICE_ROLE_KEY` | Sim* | Notificações, push e ações server-side |
+| `NFSE_CHAVE` | Nota fiscal | Criptografa o certificado A1 (32 caracteres ou mais) |
 | `CRON_SECRET` | E-mail | Protege cron de resumo diário |
 | `RESEND_API_KEY` | E-mail | Envio de e-mail resumo (opcional) |
 | `EMAIL_FROM` | E-mail | Remetente (ex.: `ServitecPoa <noreply@empresa.com>`) |

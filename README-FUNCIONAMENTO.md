@@ -392,6 +392,20 @@ Nenhum pagamento é criado ou apagado.
 
 ---
 
+### 5.11 Nota fiscal de serviço (NFS-e)
+
+Emissão direta no emissor nacional (Sefin Nacional), com o certificado A1 da empresa. Código em `src/lib/nfse`.
+
+- **Quem emite:** admin e atendente, no cartão **Nota fiscal de serviço** da OS. Dados fiscais, certificado e a troca entre teste e produção: só admin, em **Configurações > Nota fiscal**.
+- **Modo teste:** é o padrão (ambiente de produção restrita da Receita). Notas de teste não têm valor e não contam no total da OS.
+- **Valor sugerido:** faturamento da OS sem as peças (item 14.01 da LC 116: peça paga ICMS). Sem orçamento aprovado, sugere só a visita. A soma das notas não passa do total da OS.
+- **Sem resposta:** se a conexão cair, a nota fica em andamento e a OS não aceita outra. **Conferir** pergunta à Receita se a nota existe e, se não existir, reenvia a mesma, sem duplicar.
+- **Certificado:** criptografado (AES-256-GCM) com `NFSE_CHAVE`; só o servidor lê. A nota continua guardada se a OS for excluída.
+- **Limites atuais:** Simples Nacional (ME/EPP e MEI), serviço prestado em Porto Alegre, sem retenção de ISS. Não emite nota de produto (NF-e).
+- **IBS/CBS:** ME/EPP passa a informar em serviços a partir de 01/03/2027 (Ato Conjunto RFB/CGIBS 27/2026); o sistema bloqueia a emissão se faltarem os códigos.
+
+---
+
 ## 6. Agenda e campo
 
 ### 6.1 Agenda
@@ -546,7 +560,7 @@ Componente compartilhado: `src/components/os-via-print.tsx`.
 
 ## 11. Banco de dados — migrations
 
-A lista completa, da `0001` à `0044`, está no [README.md](./README.md#configurar-o-supabase). Elas são executadas **à mão** no SQL Editor do Supabase, na ordem; o deploy na Vercel não faz isso.
+A lista completa, da `0001` à `0044`, mais a `0050` (nota fiscal), está no [README.md](./README.md#configurar-o-supabase). Elas são executadas **à mão** no SQL Editor do Supabase, na ordem; o deploy na Vercel não faz isso.
 
 O que deixa de funcionar sem as mais recentes:
 
@@ -560,6 +574,7 @@ O que deixa de funcionar sem as mais recentes:
 | `0042` | Atualização automática das telas |
 | `0043` | Reagendamento de visita |
 | `0044` | Técnico editar os clientes das OS dele |
+| `0050` | Emitir nota fiscal de serviço |
 
 ---
 
@@ -620,4 +635,4 @@ O sistema foi desenhado para assistência técnica real: visita abatida, custo d
 
 ---
 
-*Última revisão: dezembro de 2026, alinhada ao código até a migration 0044. Ao mudar uma regra de negócio ou criar uma migration, atualize este documento na mesma alteração.*
+*Última revisão: dezembro de 2026, alinhada ao código até a migration 0044 e a 0050 (nota fiscal). Ao mudar uma regra de negócio ou criar uma migration, atualize este documento na mesma alteração.*
