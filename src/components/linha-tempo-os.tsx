@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CheckCircle2,
   ClipboardCheck,
@@ -16,7 +16,7 @@ import {
   Warehouse,
 } from "lucide-react";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { ETAPAS, LOCAL_LABEL, type EtapaOs, type LocalEquipamento } from "@/lib/etapas-os";
+import { ETAPAS, EVENTO_ESCOLHER_ETAPA, LOCAL_LABEL, type EtapaOs, type LocalEquipamento } from "@/lib/etapas-os";
 import { mensagemEtapa, type ContextoMensagemCliente } from "@/lib/mensagens-cliente";
 import { telefoneComDDI } from "@/lib/whatsapp";
 import type { ActionResult } from "@/lib/action-result";
@@ -69,6 +69,12 @@ export function LinhaTempoOs({
   const [whats, setWhats] = useState<{ etapa: EtapaOs; previsao: string | null; observacao: string | null } | null>(null);
   const { run, pending } = useAction();
   const temTelefone = Boolean(telefoneComDDI(telefone));
+
+  useEffect(() => {
+    const escolher = (e: Event) => setEscolhida((e as CustomEvent<EtapaOs>).detail);
+    window.addEventListener(EVENTO_ESCOLHER_ETAPA, escolher);
+    return () => window.removeEventListener(EVENTO_ESCOLHER_ETAPA, escolher);
+  }, []);
 
   function registrar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

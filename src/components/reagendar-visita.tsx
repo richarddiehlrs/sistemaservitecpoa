@@ -24,6 +24,8 @@ export function ReagendarVisita({
   empresa,
   empresaTelefone,
   compacto,
+  className,
+  rotulo = "Reagendar",
 }: {
   action: (fd: FormData) => Promise<ActionResult>;
   telefone?: string | null;
@@ -33,6 +35,9 @@ export function ReagendarVisita({
   empresa: string;
   empresaTelefone?: string | null;
   compacto?: boolean;
+  /** Troca o visual do botão. */
+  className?: string;
+  rotulo?: string;
 }) {
   const [aberto, setAberto] = useState(false);
   const [motivo, setMotivo] = useState<MotivoReagendamento>("cliente_pediu");
@@ -71,12 +76,12 @@ export function ReagendarVisita({
         type="button"
         onClick={() => setAberto(true)}
         className={
-          compacto
+          className ? className : compacto
             ? "inline-flex items-center gap-1 text-xs font-medium text-amber-700 hover:underline"
             : "inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 hover:bg-amber-100"
         }
       >
-        <CalendarClock className="h-3.5 w-3.5" /> Reagendar
+        {!className && <CalendarClock className="h-3.5 w-3.5" />} {rotulo}
       </button>
 
       {aberto &&

@@ -57,9 +57,9 @@ flowchart TB
 
 | Papel | Foco | Home após login |
 |-------|------|-----------------|
-| **admin** | Acesso total | `/dashboard` |
-| **atendente** | Operação + financeiro + relatórios | `/dashboard` |
-| **tecnico** | Campo, OS próprias, despesas | `/campo` |
+| **admin** | Acesso total | `/inicio` |
+| **atendente** | Operação + financeiro + relatórios | `/inicio` |
+| **tecnico** | Campo, OS próprias, despesas | `/inicio` |
 
 A matriz de permissões está em `src/lib/permissoes.ts`. O middleware (`src/middleware.ts`) redireciona rotas conforme o papel.
 
@@ -439,15 +439,23 @@ Se o usuário negar a localização, o check-in e o check-out seguem sem GPS. O 
 
 Nenhum resultado vem marcado. Na mesma tela:
 
-- **O cliente aprovou o orçamento aqui no local** aprova antes de aplicar o resultado, então vale a coluna "aprovado".
+- **O cliente aprovou o orçamento aqui no local?** precisa ser respondida quando há orçamento sem aprovação. "Sim" aprova antes de aplicar o resultado, então vale a coluna "aprovado".
 - **O cliente pagou a visita?** aparece se a visita ainda não consta como paga. Orçamento já aprovado não muda de valor: a visita paga só reduz o saldo. Sem aprovação, visita paga abate do reparo e visita não paga soma.
 - **Pagamento** do saldo, todo ou parte. Exige orçamento aprovado e não pode passar do saldo.
+
+Antes de confirmar, o resumo mostra para qual status a ordem vai (`previa-checkout.ts`). Se a regra do check-out mudar em `transicao-os.ts`, mude a prévia junto.
 
 Tudo é conferido antes de gravar. Se só o pagamento falhar no fim, a visita fica finalizada e aparece um aviso para registrar o valor na OS.
 
 Em "Só avaliação" e "Precisa de peça" dá para agendar o retorno; sem data de retorno, a OS fica sem visita marcada.
 
-### 6.3 Campo (`/campo`)
+### 6.3 Início e Campo
+
+**Início (`/inicio`):** abre para todos os papéis. Mostra as visitas de hoje (o técnico vê as dele) e a lista **Precisa de você**, montada em `inicio-pendencias.ts`: visitas passadas em atendimento, visitas vencidas ou cliente ausente sem nova data, orçamentos aguardando resposta, orçamentos sem valor e contas a receber (admin e atendente). Cada item tem o botão que resolve.
+
+**Tela da OS no celular:** `situacao-os.ts` escolhe a frase da situação e o botão principal a partir do status, da visita e do pagamento. Ela não muda regra nenhuma: o botão usa as mesmas ações de visita, etapa e pagamento, e "Mudar situação" abre o controle de status.
+
+**Campo (`/campo`):**
 
 **Técnico:** visitas do dia, atalhos, pendências, despesas, GPS, pull-to-refresh. As OS ficam em **Minhas OS** (`/campo/ordens`), em abas.
 
@@ -590,6 +598,9 @@ O que deixa de funcionar sem as mais recentes:
 | `transicao-os.ts` · `transicao-status.ts` | Motor e regras de mudança de status |
 | `aprovacao-os.ts` | Aprovação e reaprovação do orçamento |
 | `etapas-os.ts` | Linha do tempo da OS |
+| `situacao-os.ts` | Situação e próximo passo da OS no celular |
+| `inicio-pendencias.ts` · `visitas-dia.ts` | Tela Início |
+| `previa-checkout.ts` | Prévia do status no check-out |
 | `reagendamento.ts` | Motivos de reagendamento |
 | `resultado.ts` | Regra única de resultado e metas |
 | `fluxo-caixa.ts` | Realizado e previsto |

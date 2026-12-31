@@ -98,6 +98,8 @@ export type OsResumoCheckout = {
   visitaPaga: boolean;
   aprovado: boolean;
   retornoGarantia?: boolean;
+  /** "domicilio" ou "oficina": o check-out só muda a situação de OS de domicílio. */
+  tipoAtendimento?: string | null;
   /** Valores da OS, para recalcular o saldo conforme as respostas do check-out. */
   valores: ValoresOs;
 };
@@ -155,6 +157,7 @@ export function resumoFinanceiroOs(
     acrescimo: number;
     motivo_atendimento?: string | null;
     aprovado?: boolean;
+    tipo_atendimento?: string | null;
   },
   extras?: { valorPago?: number }
 ): OsResumoCheckout {
@@ -168,6 +171,7 @@ export function resumoFinanceiroOs(
   const visitaPaga = abaterVisita && valorVisita > 0 && valorPago + 0.001 >= valorVisita;
   const faturamento = calcReceitaFaturamentoOs(valorItens, valorVisita, abaterVisita, desconto, acrescimo);
   return {
+    tipoAtendimento: os.tipo_atendimento,
     valorVisita,
     abaterVisita,
     saldoCliente,

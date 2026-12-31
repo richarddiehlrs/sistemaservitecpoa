@@ -46,9 +46,9 @@ const MATRIZ: Record<Papel, Permissao[]> = {
   ],
 };
 
-/** Página inicial após login conforme o papel. */
-export function homePorPapel(papel: Papel): string {
-  return papel === "tecnico" ? "/campo" : "/dashboard";
+/** Página inicial após login: a mesma para todos os papéis. */
+export function homePorPapel(_papel: Papel): string {
+  return "/inicio";
 }
 
 export function temPermissao(papel: Papel, perm: Permissao): boolean {

@@ -40,9 +40,32 @@ body {
   background-clip: content-box;
 }
 
+/* iPhone: campo com letra menor que 16px faz a tela dar zoom ao tocar */
+@media (max-width: 1023px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* OS no celular: só os quadros da aba escolhida (ver os-celular.tsx) */
+@media (max-width: 1023px) {
+  .os-abas[data-ativa="orcamento"] [data-aba]:not([data-aba="orcamento"]),
+  .os-abas[data-ativa="fotos"] [data-aba]:not([data-aba="fotos"]),
+  .os-abas[data-ativa="pagamento"] [data-aba]:not([data-aba="pagamento"]),
+  .os-abas[data-ativa="historico"] [data-aba]:not([data-aba="historico"]) {
+    display: none;
+  }
+}
+
 @layer components {
   .btn {
     @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-brand-300 focus-visible:ring-offset-1 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100;
+  }
+  /* Botão grande para o dedo, usado nas telas do celular */
+  .btn-toque {
+    @apply inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl px-3.5 text-base font-semibold outline-none transition active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-brand-300 focus-visible:ring-offset-1 disabled:opacity-60;
   }
   .btn-primary {
     @apply btn bg-brand-600 text-white shadow-soft hover:bg-brand-700 hover:shadow-card-hover;

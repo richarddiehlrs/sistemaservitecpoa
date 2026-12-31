@@ -542,7 +542,7 @@ export function Notifications({
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="relative rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+        className="relative rounded-lg p-2.5 text-white transition-colors lg:p-2 lg:text-slate-500 lg:hover:bg-slate-100 lg:hover:text-slate-700"
         title="Alertas e notificações"
         aria-label="Alertas"
       >

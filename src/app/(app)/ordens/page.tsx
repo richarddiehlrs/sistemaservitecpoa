@@ -9,6 +9,7 @@ import { ExcluirOrdemButton } from "@/components/excluir-ordem-button";
 import { MotivoOsBadge } from "@/components/motivo-os-badge";
 import { STATUS_OS_LABEL, formatCurrency, formatDate, formatNumeroOS } from "@/lib/format";
 import { carregarOsParaBusca, filtrarOs } from "@/lib/busca-os";
+import { textoServico } from "@/lib/visitas-dia";
 import { excluirOrdem } from "./actions";
 import type { StatusOS } from "@/types/database";
 
@@ -47,7 +48,7 @@ export default async function OrdensPage({
 
     let query = supabase
       .from("ordens_servico")
-      .select("id, numero, status, valor_total, data_abertura, defeito_relatado, tecnico, motivo_atendimento, clientes(nome)", { count: "exact" })
+      .select("id, numero, status, valor_total, data_abertura, defeito_relatado, tecnico, motivo_atendimento, clientes(nome, logradouro, numero, bairro), equipamentos!ordens_servico_equipamento_id_fkey(tipo, marca)", { count: "exact" })
       .order("data_abertura", { ascending: false });
     if (status) query = query.eq("status", status as StatusOS);
     if (motivo === "retorno_garantia") query = query.eq("motivo_atendimento", "retorno_garantia");
@@ -79,6 +80,38 @@ export default async function OrdensPage({
 
   return (
     <div>
+      <header className="-mx-4 -mt-4 mb-4 bg-brand-700 px-5 pb-4 pt-[max(1rem,env(safe-area-inset-top))] text-white sm:-mx-6 sm:-mt-6 lg:hidden">
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-[28px] font-extrabold leading-tight">Ordens</h1>
+          <Link
+            href="/ordens/nova"
+            className="inline-flex min-h-[46px] shrink-0 items-center gap-1.5 rounded-xl bg-white px-3.5 font-semibold text-brand-700"
+          >
+            <Plus className="h-5 w-5" /> Nova OS
+          </Link>
+        </div>
+        <form action="/ordens" method="get" className="mt-3.5">
+          {status && <input type="hidden" name="status" value={status} />}
+          {motivo && <input type="hidden" name="motivo" value={motivo} />}
+          <label htmlFor="busca-ordens" className="text-[15px]">
+            Cliente, telefone, rua, produto ou número
+          </label>
+          <input
+            id="busca-ordens"
+            name="q"
+            type="search"
+            enterKeyHint="search"
+            defaultValue={q || ""}
+            className="mt-2 min-h-[50px] w-full rounded-xl border-0 bg-white px-3.5 font-medium text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
+          />
+        </form>
+        <p className="mt-3 text-[15px]" role="status">
+          {total === 1 ? "1 ordem" : `${total} ordens`}
+          {busca ? ` para “${busca}”` : ""}
+        </p>
+      </header>
+
+      <div className="hidden lg:block">
       <PageHeader
         title="Ordens de Serviço"
         subtitle={busca ? `${total} ordem(ns) para “${busca}”` : `${total} ordem(ns) no total`}
@@ -96,8 +129,10 @@ export default async function OrdensPage({
         }
       />
 
+      </div>
+
       {/* Busca */}
-      <form className="mb-3" action="/ordens" method="get">
+      <form className="mb-3 hidden lg:block" action="/ordens" method="get">
         {status && <input type="hidden" name="status" value={status} />}
         {motivo && <input type="hidden" name="motivo" value={motivo} />}
         <input
@@ -110,7 +145,7 @@ export default async function OrdensPage({
       </form>
 
       {/* Filtros de status */}
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className="-mx-4 mb-2 flex gap-2 overflow-x-auto px-4 pb-2 [&>a]:shrink-0 [&>a]:py-2 sm:-mx-6 sm:px-6 lg:mx-0 lg:mb-4 lg:flex-wrap lg:px-0 lg:pb-0 lg:[&>a]:py-0.5">
         <Link
           href="/ordens"
           className={`badge ${!status ? "bg-brand-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200"}`}
@@ -150,7 +185,34 @@ export default async function OrdensPage({
         />
       ) : (
         <>
-          <div className="card overflow-x-auto">
+          <ul className="divide-y divide-slate-200 lg:hidden">
+            {lista.map((os) => {
+              const c = os.clientes;
+              const rua = [c?.logradouro, c?.numero, c?.bairro].filter(Boolean).join(", ");
+              return (
+                <li key={os.id}>
+                  <Link href={`/ordens/${os.id}`} className="block py-3.5">
+                    <span className="flex justify-between gap-2.5">
+                      <span className="text-[17px] font-bold text-slate-900">{c?.nome ?? "Sem cliente"}</span>
+                      <span className="shrink-0 text-slate-600">{formatNumeroOS(os.numero)}</span>
+                    </span>
+                    <span className="mt-0.5 line-clamp-2 text-slate-900">
+                      {textoServico(os.equipamentos, os.defeito_relatado) ?? "Sem descrição"}
+                    </span>
+                    {rua && <span className="block text-sm text-slate-600">{rua}</span>}
+                    <span className="mt-2 flex items-center justify-between gap-2">
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <StatusBadge status={os.status} />
+                        <MotivoOsBadge motivo={os.motivo_atendimento} />
+                      </span>
+                      <span className="font-semibold text-slate-900">{formatCurrency(os.valor_total)}</span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="card hidden overflow-x-auto lg:block">
             <table className="table-base">
               <thead>
                 <tr>
