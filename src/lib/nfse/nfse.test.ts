@@ -9,6 +9,7 @@ import type { NfseConfig } from "@/types/database";
 import { abrirCertificado, chaveCriptografiaOk, assinarXml, cifrarCertificado, conferirCertificado, decifrarCertificado, type CertificadoA1 } from "./certificado";
 import { ClienteSefin, enderecoSefin } from "./cliente";
 import { idDps, montarCancelamento, montarDps, pendenciasFiscais } from "./dps";
+import { motivoSemConfig } from "./servidor";
 import { descricaoSugerida, valorServicosOs } from "./valor";
 
 const CNPJ = "11222333000181";
@@ -247,5 +248,12 @@ describe("valor da nota", () => {
     expect(valorServicosOs({ ...os, aprovado: false }, itens).sugerido).toBe(100);
     expect(valorServicosOs({ ...os, aprovado: false, valor_itens: 0 }, [])).toEqual({ total: 100, pecas: 0, sugerido: 100 });
     expect(descricaoSugerida({ ...os, aprovado: false }, itens)).toMatch(/^Visita técnica/);
+  });
+});
+
+describe("aviso quando a configuração não abre", () => {
+  it("chave errada na Vercel não vira aviso de banco", () => {
+    expect(motivoSemConfig(401)).toMatch(/SUPABASE_SERVICE_ROLE_KEY/);
+    expect(motivoSemConfig(404)).toMatch(/migration 0050/);
   });
 });

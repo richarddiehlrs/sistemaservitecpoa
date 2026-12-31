@@ -27,9 +27,16 @@ export function exigirBanco(): Banco {
   return db;
 }
 
+/** 401: a chave de serviço na Vercel está errada. O resto (tabela não existe): falta a migration. */
+export function motivoSemConfig(status: number): string {
+  return status === 401
+    ? "A chave SUPABASE_SERVICE_ROLE_KEY na Vercel está errada. Copie a chave secreta do Supabase, troque na Vercel e publique de novo."
+    : "A nota fiscal ainda não foi preparada no banco (migration 0050).";
+}
+
 export async function carregarConfigNfse(db: Banco): Promise<NfseConfig> {
-  const { data, error } = await db.from("nfse_config").select("*").eq("id", 1).maybeSingle();
-  if (error || !data) throw new Error("A nota fiscal ainda não foi preparada no banco (migration 0050).");
+  const { data, error, status } = await db.from("nfse_config").select("*").eq("id", 1).maybeSingle();
+  if (error || !data) throw new Error(motivoSemConfig(status));
   return data;
 }
 

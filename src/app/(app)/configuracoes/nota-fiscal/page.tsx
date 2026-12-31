@@ -7,7 +7,7 @@ import { getConfig } from "@/lib/config";
 import { formatDate, onlyDigits } from "@/lib/format";
 import { chaveCriptografiaOk } from "@/lib/nfse/certificado";
 import { hojeBrasilia, pendenciasFiscais } from "@/lib/nfse/dps";
-import { bancoServidor } from "@/lib/nfse/servidor";
+import { bancoServidor, motivoSemConfig } from "@/lib/nfse/servidor";
 import { enviarCertificado, mudarAmbiente, removerCertificado, salvarDadosFiscais } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -15,8 +15,8 @@ export const dynamic = "force-dynamic";
 export default async function NotaFiscalConfigPage() {
   await requirePermissao("configuracoes");
   const db = bancoServidor();
-  const [{ data: c }, { data: cert }, empresa] = await Promise.all([
-    db ? db.from("nfse_config").select("*").eq("id", 1).maybeSingle() : { data: null },
+  const [{ data: c, status }, { data: cert }, empresa] = await Promise.all([
+    db ? db.from("nfse_config").select("*").eq("id", 1).maybeSingle() : { data: null, status: 0 },
     db ? db.from("nfse_certificado").select("titular, valido_ate").eq("id", 1).maybeSingle() : { data: null },
     getConfig(),
   ]);
@@ -27,7 +27,7 @@ export default async function NotaFiscalConfigPage() {
         <PageHeader title="Nota fiscal" />
         <div className="card p-5 text-sm text-slate-600">
           {db
-            ? "Falta preparar o banco de dados: rode a migration 0050 no SQL Editor do Supabase."
+            ? motivoSemConfig(status)
             : "Falta a chave SUPABASE_SERVICE_ROLE_KEY na Vercel."}
         </div>
       </div>
