@@ -58,7 +58,7 @@ flowchart TB
 | Papel | Foco | Home após login |
 |-------|------|-----------------|
 | **admin** | Acesso total | `/inicio` |
-| **atendente** | Operação + financeiro + relatórios | `/inicio` |
+| **atendente** | Operação + financeiro + relatórios + despesas de campo | `/inicio` |
 | **tecnico** | Campo, OS próprias, despesas | `/inicio` |
 
 A matriz de permissões está em `src/lib/permissoes.ts`. O middleware (`src/middleware.ts`) redireciona rotas conforme o papel.
@@ -66,6 +66,8 @@ A matriz de permissões está em `src/lib/permissoes.ts`. O middleware (`src/mid
 **Regras importantes:**
 - Financeiro (lançar, pagar, editar) exige permissão `financeiro` (admin e atendente).
 - Técnico pode criar/editar OS, fazer check-in, reagendar visita e lançar despesa de campo, mas não acessa as telas de financeiro nem DRE.
+- O responsável por uma visita pode ser um técnico ou um admin ativo (`PAPEIS_ATENDEM_CAMPO`). Os dois assinam a OS como técnico e registram cliente ausente.
+- O admin que já tem OS no nome dele abre `/campo` no próprio dia, com atalho para a central, e vem sugerido como responsável na OS nova (`src/lib/campo-perfil.ts`).
 - Quando o técnico abre uma OS, ele é sempre o responsável.
 - Editar cliente: admin e atendente editam qualquer um; o técnico, só os que têm OS atribuída a ele (migration `0044`). O botão **Editar cliente** na OS volta para a OS ao salvar.
 - Exclusão de OS, exclusão de cliente e manutenção exigem `ordens_excluir` (**só admin**).
@@ -575,7 +577,7 @@ Componente compartilhado: `src/components/os-via-print.tsx`.
 
 ## 11. Banco de dados — migrations
 
-A lista completa, da `0001` à `0044`, mais a `0050` (nota fiscal), está no [README.md](./README.md#configurar-o-supabase). Elas são executadas **à mão** no SQL Editor do Supabase, na ordem; o deploy na Vercel não faz isso.
+A lista completa, da `0001` à `0045`, mais a `0050` (nota fiscal), está no [README.md](./README.md#configurar-o-supabase). Elas são executadas **à mão** no SQL Editor do Supabase, na ordem; o deploy na Vercel não faz isso.
 
 O que deixa de funcionar sem as mais recentes:
 
@@ -589,6 +591,7 @@ O que deixa de funcionar sem as mais recentes:
 | `0042` | Atualização automática das telas |
 | `0043` | Reagendamento de visita |
 | `0044` | Técnico editar os clientes das OS dele |
+| `0045` | Fechar totais do financeiro e lista de fotos para quem não fez login; usuário desativado perde o acesso ao banco |
 | `0050` | Emitir nota fiscal de serviço |
 
 ---
@@ -654,4 +657,4 @@ O sistema foi desenhado para assistência técnica real: visita abatida, custo d
 
 ---
 
-*Última revisão: dezembro de 2026, alinhada ao código até a migration 0044 e a 0050 (nota fiscal). Ao mudar uma regra de negócio ou criar uma migration, atualize este documento na mesma alteração.*
+*Última revisão: dezembro de 2026, alinhada ao código até a migration 0045 e a 0050 (nota fiscal). Ao mudar uma regra de negócio ou criar uma migration, atualize este documento na mesma alteração.*

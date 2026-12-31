@@ -27,7 +27,7 @@ import { ActionForm } from "@/components/use-action";
 import { getConfig } from "@/lib/config";
 import { requireProfile } from "@/lib/auth-guard";
 import { osAtribuidaAoProfile, podeVerLucroOs } from "@/lib/os-acesso";
-import { temPermissao } from "@/lib/permissoes";
+import { atendeCampo, temPermissao } from "@/lib/permissoes";
 import { hrefEditarCliente } from "@/lib/cliente-edicao";
 import { TURNO_LABEL } from "@/lib/turnos";
 import {
@@ -156,9 +156,9 @@ export default async function OrdemDetalhePage({
   const clienteAusenteAction = registrarClienteAusente.bind(null, id);
   const ehTecnico = profile.papel === "tecnico";
   const statusFinalizado = ["cancelada", "entregue", "concluida"].includes(os.status);
-  const podeAssinarTecnico = ehTecnico && !statusFinalizado;
+  const podeAssinarTecnico = atendeCampo(profile.papel) && !statusFinalizado;
   const podeRegistrarAusente =
-    ehTecnico &&
+    atendeCampo(profile.papel) &&
     !["cliente_ausente", "cancelada", "entregue", "concluida"].includes(os.status);
 
   const podeAprovarOrcamento = podeAprovarOrcamentoEquipe({

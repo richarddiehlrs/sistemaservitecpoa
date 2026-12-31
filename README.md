@@ -190,7 +190,7 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 | Papel | Acesso principal |
 |-------|------------------|
 | **Admin** | Tudo: dashboard, painel, agenda, OS, clientes, financeiro, DRE, usuários, configurações, manutenção, central de campo, alertas |
-| **Atendente** | Operação + financeiro + relatórios + central de campo + alertas (sem usuários, configurações da empresa, manutenção e exclusão de OS ou cliente) |
+| **Atendente** | Operação + financeiro + relatórios + despesas de campo + central de campo + alertas (sem usuários, configurações da empresa, manutenção e exclusão de OS ou cliente) |
 | **Técnico** | Campo, agenda própria, OS próprias, clientes, despesas de campo, escanear OS, alertas |
 
 ---
@@ -262,12 +262,13 @@ npm install
 | 42 | `0042_realtime_operacao.sql` | Atualização das telas em tempo real |
 | 43 | `0043_reagendamento.sql` | Reagendamento de visita |
 | 44 | `0044_tecnico_edita_cliente.sql` | Técnico edita os clientes das OS dele |
+| 45 | `0045_seguranca_acessos.sql` | Fecha acessos sem login e corta o acesso de usuário desativado |
 | 50 | `0050_nota_fiscal.sql` | Nota fiscal de serviço (NFS-e): dados fiscais, certificado e notas |
 
    > **Banco já em uso:** faça um backup antes da `0037`. Ela alinha pagamentos antigos ao livro, remove visitas duplicadas e registra os ajustes em `financeiro_migracao_0037_log`.
 
 3. Em **Authentication → Users**, crie usuários e defina o papel em **Usuários** do sistema.
-4. Técnicos: `papel: tecnico` e `ativo: true` para aparecer no select da OS.
+4. Quem atende visitas: `papel: tecnico` ou `admin`, com `ativo: true`, para aparecer no select da OS.
 5. Em **Financeiro → Contas**, informe o saldo inicial de cada conta. Sem ele, o fluxo de caixa não mostra saldo.
 6. Copie **Project URL** e **anon key** em Project Settings → API.
 

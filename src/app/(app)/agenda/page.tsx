@@ -11,7 +11,7 @@ import { ExcluirAgendamentoButton } from "@/components/excluir-agendamento-butto
 import { TecnicosMapa, LinkMapaCheckin } from "@/components/tecnicos-mapa";
 import { AgendaForm } from "@/components/agenda-form";
 import { requireProfile } from "@/lib/auth-guard";
-import { nomeTecnico, temPermissao } from "@/lib/permissoes";
+import { PAPEIS_ATENDEM_CAMPO, nomeTecnico, temPermissao } from "@/lib/permissoes";
 import { STATUS_OS_ABERTAS } from "@/lib/os-status";
 import { resumoFinanceiroOs } from "@/lib/os-valores";
 import { valorPagoPorOs } from "@/lib/os-pagamentos";
@@ -106,7 +106,7 @@ export default async function AgendaPage({
           .order("atualizado_at", { ascending: false })
       : Promise.resolve({ data: [] as never[] }),
     ehAdminOuAtendente
-      ? supabase.from("profiles").select("*").eq("papel", "tecnico").eq("ativo", true).order("nome")
+      ? supabase.from("profiles").select("*").in("papel", PAPEIS_ATENDEM_CAMPO).eq("ativo", true).order("nome")
       : Promise.resolve({ data: [] as never[] }),
     podeCriarAgenda
       ? supabase

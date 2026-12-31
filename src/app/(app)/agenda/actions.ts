@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requirePermissao } from "@/lib/auth-guard";
-import { nomeTecnico } from "@/lib/permissoes";
+import { PAPEIS_ATENDEM_CAMPO, nomeTecnico } from "@/lib/permissoes";
 import { horarioTurno } from "@/lib/turnos";
 import { formatCurrency, hojeYmdLocal, parseNumForm } from "@/lib/format";
 import { transicionarStatusOs } from "@/lib/transicao-os";
@@ -168,7 +168,7 @@ async function resolverTecnicoAgenda(
     .from("profiles")
     .select("*")
     .eq("id", tecnico_id)
-    .eq("papel", "tecnico")
+    .in("papel", PAPEIS_ATENDEM_CAMPO)
     .eq("ativo", true)
     .single();
   if (!t) throw new Error("Técnico inválido ou inativo.");

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requirePermissao } from "@/lib/auth-guard";
 import { assertOsAtribuida } from "@/lib/os-acesso";
-import { nomeTecnico } from "@/lib/permissoes";
+import { atendeCampo, nomeTecnico } from "@/lib/permissoes";
 import { onlyDigits, hojeYmdLocal, parseNumForm } from "@/lib/format";
 import { calcReceitaFaturamentoOs, calcValorTotalCliente } from "@/lib/os-valores";
 import {
@@ -69,7 +69,7 @@ async function resolverTecnicoParaOs(
       .select("id, nome, email, papel, ativo")
       .eq("id", tecnico_id)
       .single();
-    if (!t || t.papel !== "tecnico" || !t.ativo) {
+    if (!t || !atendeCampo(t.papel) || !t.ativo) {
       throw new Error("Técnico inválido ou inativo.");
     }
     return { tecnico_id: t.id, tecnico: nomeTecnico(t) };
@@ -109,7 +109,7 @@ async function resolverTecnico(
     .select("id, nome, email, papel, ativo")
     .eq("id", tecnico_id)
     .single();
-  if (!t || t.papel !== "tecnico" || !t.ativo) {
+  if (!t || !atendeCampo(t.papel) || !t.ativo) {
     throw new Error("Técnico inválido ou inativo. Cadastre em Usuários.");
   }
   return { tecnico_id: t.id, tecnico: nomeTecnico(t) };

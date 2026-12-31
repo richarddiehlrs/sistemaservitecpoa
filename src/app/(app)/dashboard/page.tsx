@@ -30,7 +30,7 @@ import {
   limiteFinanceiroYmd,
 } from "@/lib/alertas";
 import { diasRestantesGarantia, garantiaExpirandoEmBreve } from "@/lib/os-garantia";
-import { nomeTecnico } from "@/lib/permissoes";
+import { PAPEIS_ATENDEM_CAMPO, nomeTecnico } from "@/lib/permissoes";
 import { STATUS_OS_ABERTAS } from "@/lib/os-status";
 
 export const dynamic = "force-dynamic";
@@ -203,7 +203,7 @@ export default async function DashboardPage() {
       .from("os_pagamentos")
       .select("valor, lancamentos_financeiros!inner(tipo, categorias_financeiras(grupo_dre))")
       .gte("data_pagamento", inicioMesStr),
-    supabase.from("profiles").select("id, nome, email").eq("papel", "tecnico").eq("ativo", true).order("nome"),
+    supabase.from("profiles").select("id, nome, email").in("papel", PAPEIS_ATENDEM_CAMPO).eq("ativo", true).order("nome"),
     supabase.from("ordens_servico").select("tecnico_id, tecnico").in("status", [...STATUS_OS_ABERTAS]),
     supabase
       .from("agendamentos")
