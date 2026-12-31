@@ -455,6 +455,8 @@ Em "Só avaliação" e "Precisa de peça" dá para agendar o retorno; sem data d
 
 **Tela da OS no celular:** `situacao-os.ts` escolhe a frase da situação e o botão principal a partir do status, da visita e do pagamento. Ela não muda regra nenhuma: o botão usa as mesmas ações de visita, etapa e pagamento, e "Mudar situação" abre o controle de status.
 
+**Rota:** os botões de rota do Início, da OS no celular e do Campo abrem o Waze com o endereço do cliente, sem o complemento (`geo.ts`). A posição dos técnicos e do check-in continua no Google Maps, porque serve para ver um ponto, não para ir até ele.
+
 **Campo (`/campo`):**
 
 **Técnico:** visitas do dia, atalhos, pendências, despesas, GPS, pull-to-refresh. As OS ficam em **Minhas OS** (`/campo/ordens`), em abas.

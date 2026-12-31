@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { enderecoParaRota } from "@/lib/geo";
 import { valorPagoPorOs } from "@/lib/os-pagamentos";
 import { resumoFinanceiroOs, type OsResumoCheckout } from "@/lib/os-valores";
 import type { Agendamento, Database } from "@/types/database";
@@ -14,6 +15,8 @@ export type VisitaCampoDia = {
   hora_fim: string | null;
   turno: string | null;
   endereco: string | null;
+  /** Endereço sem complemento, para abrir a rota. Falta em agendas salvas antes desta versão. */
+  enderecoRota?: string | null;
   os_id: string | null;
   checkin_lat: number | null;
   checkin_lng: number | null;
@@ -29,10 +32,10 @@ export type VisitaCampoDia = {
 
 /** Colunas que `serializarVisitas` espera. */
 export const COLUNAS_VISITA_DIA =
-  "*, clientes(nome, telefone), ordens_servico(numero, valor_itens, valor_visita, abater_visita, desconto, acrescimo, motivo_atendimento, aprovado, tipo_atendimento, defeito_relatado, equipamentos!ordens_servico_equipamento_id_fkey(tipo, marca))";
+  "*, clientes(nome, telefone, complemento), ordens_servico(numero, valor_itens, valor_visita, abater_visita, desconto, acrescimo, motivo_atendimento, aprovado, tipo_atendimento, defeito_relatado, equipamentos!ordens_servico_equipamento_id_fkey(tipo, marca))";
 
 export type LinhaVisita = Agendamento & {
-  clientes: { nome: string | null; telefone: string | null } | null;
+  clientes: { nome: string | null; telefone: string | null; complemento?: string | null } | null;
   ordens_servico: {
     numero: number;
     valor_itens: number;
@@ -76,6 +79,7 @@ export async function serializarVisitas(
       hora_fim: a.hora_fim,
       turno: a.turno,
       endereco: a.endereco,
+      enderecoRota: enderecoParaRota(a.endereco, a.clientes?.complemento),
       os_id: a.os_id,
       checkin_lat: a.checkin_lat,
       checkin_lng: a.checkin_lng,

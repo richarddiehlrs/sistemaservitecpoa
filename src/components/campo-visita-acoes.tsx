@@ -1,5 +1,5 @@
 import { MapPin, MessageCircle, Phone } from "lucide-react";
-import { linkMapa, linkMapaEndereco } from "@/lib/geo";
+import { linkRotaCoordenadas, linkRotaEndereco } from "@/lib/geo";
 import { formatHora, formatTelefone } from "@/lib/format";
 import { assinatura, mensagemWhatsAppCliente, saudacao } from "@/lib/mensagens-cliente";
 import { linkWhatsApp, telefoneComDDI } from "@/lib/whatsapp";
@@ -48,33 +48,32 @@ function mensagemVisitaCampo(p: Props): string {
 export function CampoVisitaAcoes(props: Props) {
   const { telefone, endereco, checkinLat, checkinLng } = props;
 
-  const mapHref =
-    checkinLat != null && checkinLng != null
-      ? linkMapa(checkinLat, checkinLng)
-      : endereco?.trim()
-        ? linkMapaEndereco(endereco.trim())
-        : null;
+  const rotaHref = endereco?.trim()
+    ? linkRotaEndereco(endereco.trim())
+    : checkinLat != null && checkinLng != null
+      ? linkRotaCoordenadas(checkinLat, checkinLng)
+      : null;
 
   const ddi = telefoneComDDI(telefone);
   const telHref = ddi ? `tel:+${ddi}` : null;
   const waHref = ddi ? linkWhatsApp(telefone, mensagemVisitaCampo(props)) : null;
 
-  if (!mapHref && !telHref && !waHref) return null;
+  if (!rotaHref && !telHref && !waHref) return null;
 
   const btn =
     "inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition hover:shadow-sm";
 
   return (
     <div className="mt-2 flex flex-wrap gap-2">
-      {mapHref && (
+      {rotaHref && (
         <a
-          href={mapHref}
+          href={rotaHref}
           target="_blank"
           rel="noopener noreferrer"
           className={`${btn} border-brand-200 bg-brand-50 text-brand-800 hover:bg-brand-100`}
         >
           <MapPin className="h-3.5 w-3.5" />
-          Maps
+          Waze
         </a>
       )}
       {telHref && (

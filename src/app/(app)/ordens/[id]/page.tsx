@@ -9,6 +9,7 @@ import { LinhaTempoOs, type EtapaRegistrada } from "@/components/linha-tempo-os"
 import { ReagendarVisita } from "@/components/reagendar-visita";
 import { checkinAgendamento, checkoutAgendamento, reagendarVisitaOs } from "../../agenda/actions";
 import { situacaoOs } from "@/lib/situacao-os";
+import { enderecoParaRota } from "@/lib/geo";
 import { textoServico } from "@/lib/visitas-dia";
 import { STATUS_AGENDA_PENDENTE } from "@/lib/alertas";
 import { etapasDisponiveis, type LocalEquipamento } from "@/lib/etapas-os";
@@ -293,7 +294,7 @@ export default async function OrdemDetalhePage({
         clienteNome={cliente?.nome ?? null}
         servico={textoServico(equips[0], os.defeito_relatado)}
         telefone={cliente?.telefone ?? null}
-        endereco={visitaPendente?.endereco || enderecoCliente}
+        endereco={enderecoParaRota(visitaPendente?.endereco, cliente?.complemento) || enderecoCliente}
       />
       <OsSituacao
         osId={id}
