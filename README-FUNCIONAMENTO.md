@@ -554,6 +554,7 @@ O que deixa de funcionar sem as mais recentes:
 | Arquivo | Responsabilidade |
 |---------|------------------|
 | `os-valores.ts` | Fórmula do total do cliente |
+| `busca-os.ts` | Busca de OS por cliente, telefone, endereço, produto, defeito ou número |
 | `os-financeiro.ts` | Receita/custo automáticos, sync na edição |
 | `metricas-financeiras.ts` | Cards do Financeiro e dos Relatórios |
 | `transicao-os.ts` · `transicao-status.ts` | Motor e regras de mudança de status |

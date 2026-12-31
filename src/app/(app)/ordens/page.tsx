@@ -8,6 +8,7 @@ import { ExportCsv } from "@/components/export-csv";
 import { ExcluirOrdemButton } from "@/components/excluir-ordem-button";
 import { MotivoOsBadge } from "@/components/motivo-os-badge";
 import { STATUS_OS_LABEL, formatCurrency, formatDate, formatNumeroOS } from "@/lib/format";
+import { carregarOsParaBusca, filtrarOs } from "@/lib/busca-os";
 import { excluirOrdem } from "./actions";
 import type { StatusOS } from "@/types/database";
 
@@ -26,29 +27,37 @@ export default async function OrdensPage({
   const podeExcluirOs = temPermissao(profile.papel, "ordens_excluir");
   const supabase = await createClient();
 
-  let query = supabase
-    .from("ordens_servico")
-    .select("id, numero, status, valor_total, data_abertura, defeito_relatado, tecnico, motivo_atendimento, clientes(nome)", { count: "exact" })
-    .order("data_abertura", { ascending: false });
-
-  if (status) query = query.eq("status", status as StatusOS);
-  if (motivo === "retorno_garantia") query = query.eq("motivo_atendimento", "retorno_garantia");
-  if (profile.papel === "tecnico") {
-    const nome = nomeTecnico(profile);
-    query = query.or(`tecnico_id.eq.${profile.id},tecnico.ilike.%${nome}%`);
-  }
-  if (q && q.trim()) {
-    const num = parseInt(q.replace(/\D/g, ""), 10);
-    if (!Number.isNaN(num) && num > 0) query = query.eq("numero", num);
-    else query = query.ilike("defeito_relatado", `%${q.trim()}%`);
-  }
-
   const from = (pagina - 1) * PAGE_SIZE;
-  const { data: ordens, count } = await query.range(from, from + PAGE_SIZE - 1);
+  const busca = q?.trim();
+  const filtroTecnico =
+    profile.papel === "tecnico"
+      ? `tecnico_id.eq.${profile.id},tecnico.ilike.%${nomeTecnico(profile)}%`
+      : null;
 
-  const total = count || 0;
+  async function buscarPagina() {
+    if (busca) {
+      const todas = await carregarOsParaBusca(supabase, {
+        status,
+        motivo: motivo === "retorno_garantia" ? motivo : undefined,
+        filtroTecnico,
+      });
+      const achadas = filtrarOs(todas, busca);
+      return { lista: achadas.slice(from, from + PAGE_SIZE), total: achadas.length };
+    }
+
+    let query = supabase
+      .from("ordens_servico")
+      .select("id, numero, status, valor_total, data_abertura, defeito_relatado, tecnico, motivo_atendimento, clientes(nome)", { count: "exact" })
+      .order("data_abertura", { ascending: false });
+    if (status) query = query.eq("status", status as StatusOS);
+    if (motivo === "retorno_garantia") query = query.eq("motivo_atendimento", "retorno_garantia");
+    if (filtroTecnico) query = query.or(filtroTecnico);
+    const { data, count } = await query.range(from, from + PAGE_SIZE - 1);
+    return { lista: data || [], total: count || 0 };
+  }
+
+  const { lista, total } = await buscarPagina();
   const totalPaginas = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const lista = ordens || [];
 
   const csvRows = lista.map((os) => [
     formatNumeroOS(os.numero),
@@ -72,7 +81,7 @@ export default async function OrdensPage({
     <div>
       <PageHeader
         title="Ordens de Serviço"
-        subtitle={`${total} ordem(ns) no total`}
+        subtitle={busca ? `${total} ordem(ns) para “${busca}”` : `${total} ordem(ns) no total`}
         action={
           <>
             <ExportCsv
@@ -94,7 +103,8 @@ export default async function OrdensPage({
         <input
           name="q"
           defaultValue={q || ""}
-          placeholder="Buscar por número da OS ou defeito..."
+          placeholder="Cliente, telefone, endereço, produto ou nº da OS"
+          aria-label="Buscar ordem de serviço"
           className="input max-w-md"
         />
       </form>
@@ -126,8 +136,12 @@ export default async function OrdensPage({
 
       {lista.length === 0 ? (
         <EmptyState
-          title="Nenhuma ordem de serviço"
-          description="Abra a primeira OS para iniciar um atendimento."
+          title={busca ? `Nada encontrado para “${busca}”` : "Nenhuma ordem de serviço"}
+          description={
+            busca
+              ? "Tente só uma parte do nome, do telefone, da rua ou do produto."
+              : "Abra a primeira OS para iniciar um atendimento."
+          }
           action={
             <Link href="/ordens/nova" className="btn-primary">
               <Plus className="h-4 w-4" /> Nova OS

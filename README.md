@@ -54,7 +54,7 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 - Ícone de QR na barra superior; busca global aceita código/URL do QR.
 
 **Gestão:**
-- Lista com filtros por status, busca e coluna de técnico.
+- Lista com filtros por status, coluna de técnico e busca por cliente, telefone, endereço, produto, defeito ou número da OS. Ignora acentos e aceita combinar palavras ("geladeira maria").
 - **Exclusão em cascata** (só administrador) — remove agendamentos, lançamentos financeiros, pagamentos e dados vinculados. É bloqueada se houver pagamento conciliado com o banco.
 - Edição e exclusão de lançamentos no financeiro.
 
@@ -130,7 +130,7 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 - Configurações da empresa (logo, termos, mensagem WhatsApp, comissão, percentual de sinal, início do controle financeiro).
 - Usuários com papéis: **admin**, **atendente**, **tecnico**.
 - **Manutenção** (`/manutencao`, só administrador) — reparo de OS inconsistentes, limpeza de agendamentos e lançamentos órfãos e **encerramento em lote de OS antigas** (`/manutencao/encerrar-antigas`).
-- Busca global (clientes, OS por número; aceita QR/código colado).
+- Busca global: clientes e OS, pelos mesmos campos da lista de ordens. Enter abre a primeira OS; QR ou link colado abre direto.
 
 ### Alertas e notificações (centro profissional)
 
