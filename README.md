@@ -14,7 +14,7 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 
 ### Clientes e equipamentos
 - Cadastro com busca de endereço por CEP (ViaCEP).
-- **Editar** clientes (lista e detalhe); **excluir** só o administrador.
+- **Editar** clientes pela lista, pelo cadastro ou pelo botão **Editar cliente** na OS. O técnico edita só os clientes das OS dele. **Excluir** é só do administrador.
 - Histórico de ordens de serviço e equipamentos por cliente.
 - Múltiplos equipamentos vinculados (tipo, marca, modelo, série, voltagem).
 
@@ -250,6 +250,7 @@ npm install
 | 41 | `0041_corte_financeiro.sql` | Início do controle financeiro, OS encerradas no corte |
 | 42 | `0042_realtime_operacao.sql` | Atualização das telas em tempo real |
 | 43 | `0043_reagendamento.sql` | Reagendamento de visita |
+| 44 | `0044_tecnico_edita_cliente.sql` | Técnico edita os clientes das OS dele |
 
    > **Banco já em uso:** faça um backup antes da `0037`. Ela alinha pagamentos antigos ao livro, remove visitas duplicadas e registra os ajustes em `financeiro_migracao_0037_log`.
 
@@ -308,8 +309,10 @@ Acesse http://localhost:3000 — técnicos → `/campo`; demais papéis → `/da
 
 ```bash
 npm test            # testes das regras de negócio (Vitest)
-npx tsc --noEmit    # checagem de tipos
+npm run typecheck   # checagem de tipos
 ```
+
+Erro de tipo impede a publicação. Ao criar uma migration que muda tabelas ou funções, atualize também `src/types/database.ts`.
 
 ---
 
