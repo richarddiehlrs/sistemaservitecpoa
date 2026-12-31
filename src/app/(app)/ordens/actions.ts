@@ -33,7 +33,7 @@ import {
   notificarOsNova,
   notificarClienteAusente,
 } from "@/lib/notificacoes";
-import type { StatusOS, TipoAtendimento } from "@/types/database";
+import type { StatusOS, TipoAtendimento, InsertDe } from "@/types/database";
 import { podeAbrirRetornoGarantia } from "@/lib/os-garantia";
 import { assertFormData, safeAction, type ActionResult } from "@/lib/action-result";
 
@@ -667,7 +667,7 @@ async function lancarFinanceiroImpl(id: string, formData: FormData) {
     Number(os.acrescimo)
   );
 
-  const status = String(formData.get("status_pagamento") || "pendente");
+  const status = formData.get("status_pagamento") === "pago" ? "pago" : "pendente";
   const dataVencimento = str(formData.get("data_vencimento"));
   const formaPagamento = str(formData.get("forma_pagamento")) || os.forma_pagamento;
   const numeroFmt = `OS-${String(os.numero).padStart(5, "0")}`;
@@ -679,7 +679,7 @@ async function lancarFinanceiroImpl(id: string, formData: FormData) {
   ]);
 
   const jaPago = status === "pago";
-  const lancamentos: Record<string, unknown>[] = [
+  const lancamentos: InsertDe<"lancamentos_financeiros">[] = [
     {
       tipo: "receita",
       descricao: `Receita ${numeroFmt}`,
@@ -870,7 +870,6 @@ async function registrarClienteAusenteImpl(id: string, formData: FormData) {
     supabase.from("ordens_servico").select("numero").eq("id", id).single(),
     supabase.from("ordens_servico").select("clientes(nome)").eq("id", id).single(),
   ]);
-  // @ts-expect-error relação embutida
   const clienteNome = cli?.clientes?.nome as string | undefined;
   notificarClienteAusente({
     osId: id,
@@ -894,14 +893,14 @@ async function abrirRetornoGarantiaImpl(osOrigemId: string, formData: FormData) 
   const { data: origem } = await supabase
     .from("ordens_servico")
     .select(
-      "id, numero, cliente_id, equipamento_id, tipo_atendimento, tecnico, tecnico_id, forma_pagamento, garantia_dias, data_conclusao, status, defeito_relatado, diagnostico, servico_executado"
+      "id, numero, cliente_id, equipamento_id, tipo_atendimento, tecnico, tecnico_id, forma_pagamento, garantia_dias, data_conclusao, status, motivo_atendimento, defeito_relatado, diagnostico, servico_executado"
     )
     .eq("id", osOrigemId)
     .single();
 
   if (!origem) throw new Error("OS original não encontrada.");
 
-  const check = podeAbrirRetornoGarantia(origem as never);
+  const check = podeAbrirRetornoGarantia(origem);
   if (!check.ok) throw new Error(check.motivo || "Não é possível abrir retorno em garantia.");
 
   const { data: retornoAberto } = await supabase

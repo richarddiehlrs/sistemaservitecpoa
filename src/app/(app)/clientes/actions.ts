@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requirePermissao } from "@/lib/auth-guard";
 import { onlyDigits } from "@/lib/format";
+import { destinoAposEditarCliente } from "@/lib/cliente-edicao";
 import { safeAction, type ActionResult } from "@/lib/action-result";
 
 function parseCliente(formData: FormData) {
@@ -52,19 +53,35 @@ async function criarClienteImpl(formData: FormData) {
   redirect(`/clientes/${data!.id}`);
 }
 
-async function atualizarClienteImpl(id: string, formData: FormData) {
-  await requirePermissao("clientes_criar");
+async function atualizarClienteImpl(id: string, voltar: string | null, formData: FormData) {
+  const profile = await requirePermissao("clientes_criar");
   const dados = parseCliente(formData);
   if (!dados.nome) throw new Error("Informe o nome do cliente.");
 
   const supabase = await createClient();
-  const { error } = await supabase.from("clientes").update(dados).eq("id", id);
+  const { data, error } = await supabase
+    .from("clientes")
+    .update(dados)
+    .eq("id", id)
+    .select("id");
 
   if (error) throw new Error(error.message);
+  // O RLS não gera erro quando bloqueia um update: só não altera nenhuma linha.
+  if (!data || data.length === 0) {
+    throw new Error(
+      profile.papel === "tecnico"
+        ? "Alteração não salva: você só pode editar clientes das suas OS. Se este cliente é de uma OS sua, peça ao administrador para rodar a migration 0044 no Supabase."
+        : "Alteração não salva: cliente não encontrado ou sem permissão para editar."
+    );
+  }
 
   revalidatePath("/clientes");
   revalidatePath(`/clientes/${id}`);
-  redirect(`/clientes/${id}`);
+  revalidatePath("/ordens", "layout");
+  revalidatePath("/agenda");
+  revalidatePath("/campo");
+  revalidatePath("/painel");
+  redirect(destinoAposEditarCliente(id, voltar));
 }
 
 async function excluirClienteImpl(id: string) {
@@ -97,9 +114,10 @@ export async function criarCliente(formData: FormData): Promise<ActionResult> {
 
 export async function atualizarCliente(
   id: string,
+  voltar: string | null,
   formData: FormData
 ): Promise<ActionResult> {
-  return safeAction(() => atualizarClienteImpl(id, formData));
+  return safeAction(() => atualizarClienteImpl(id, voltar, formData));
 }
 
 export async function excluirCliente(id: string): Promise<ActionResult> {

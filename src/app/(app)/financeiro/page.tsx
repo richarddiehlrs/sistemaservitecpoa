@@ -23,6 +23,7 @@ import {
   excluirLancamento,
   gerarDespesasDoMes,
 } from "./actions";
+import type { LancamentoFinanceiro } from "@/types/database";
 
 export const dynamic = "force-dynamic";
 
@@ -56,8 +57,8 @@ export default async function FinanceiroPage({
     .lte("data_competencia", periodo.fim)
     .order("data_vencimento", { ascending: true });
 
-  if (tipo) query = query.eq("tipo", tipo);
-  if (status) query = query.eq("status", status);
+  if (tipo) query = query.eq("tipo", tipo as LancamentoFinanceiro["tipo"]);
+  if (status) query = query.eq("status", status as LancamentoFinanceiro["status"]);
   if (origem === "campo" || origem === "sistema") query = query.eq("origem", origem);
 
   const [{ data: lancamentos }, { data: lancamentosCaixa }, { data: categorias }, { data: osRetorno }, config] = await Promise.all([
@@ -194,7 +195,6 @@ export default async function FinanceiroPage({
               empresa={config.nome}
               empresaTelefone={config.telefone}
               items={inadimplentes.map((l) => {
-                // @ts-expect-error relação
                 const cli = l.clientes;
                 return {
                   id: l.id,
@@ -209,7 +209,6 @@ export default async function FinanceiroPage({
           </div>
           <div className="space-y-2">
             {inadimplentes.slice(0, 5).map((l) => {
-              // @ts-expect-error relação
               const cli = l.clientes;
               return (
                 <div key={l.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 text-sm">
@@ -313,7 +312,6 @@ export default async function FinanceiroPage({
               {listaFiltrada.map((l) => {
                 const vencido = l.status !== "pago" && l.status !== "cancelado" && l.data_vencimento && l.data_vencimento < hoje;
                 const saldoAberto = saldoEmAberto(l);
-                // @ts-expect-error relação
                 const cli = l.clientes;
                 return (
                   <tr key={l.id} className={l.status === "cancelado" ? "opacity-50" : ""}>
@@ -332,7 +330,6 @@ export default async function FinanceiroPage({
                       )}
                       {cli?.nome && <span className="block text-xs text-slate-400">{cli.nome}</span>}
                     </td>
-                    {/* @ts-expect-error relação */}
                     <td>{l.categorias_financeiras?.nome || "-"}</td>
                     <td>
                       <span className={`badge ${

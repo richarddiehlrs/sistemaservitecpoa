@@ -30,9 +30,7 @@ export default async function ImprimirOsPage({
     carregarEquipamentosOs(supabase, id),
   ]);
 
-  // @ts-expect-error relação embutida
   const cliente = os.clientes;
-  // @ts-expect-error relação embutida
   const equip = os.equipamentos;
 
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "");

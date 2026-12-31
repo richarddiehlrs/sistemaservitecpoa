@@ -5,6 +5,7 @@ import { PageHeader, StatCard, StatusBadge } from "@/components/ui";
 import { TecnicosMapa, LinkMapaCheckin } from "@/components/tecnicos-mapa";
 import { formatCurrency, formatDate, formatHora, formatNumeroOS, formatTelefone, hojeYmdLocal, TIPO_AGENDAMENTO_LABEL } from "@/lib/format";
 import { linkMapa } from "@/lib/geo";
+import { FILTRO_AGENDA_SEM_EFEITO } from "@/lib/alertas";
 
 export async function CampoCentral() {
   const supabase = await createClient();
@@ -23,7 +24,7 @@ export async function CampoCentral() {
       .from("agendamentos")
       .select("*, clientes(nome, telefone)")
       .eq("data", hoje)
-      .neq("status", "cancelado")
+      .not("status", "in", FILTRO_AGENDA_SEM_EFEITO)
       .order("hora_inicio"),
     supabase
       .from("ordens_servico")
@@ -56,7 +57,7 @@ export async function CampoCentral() {
         <StatCard title="OS em campo" value={String(osCampo?.length || 0)} icon={<Wrench className="h-5 w-5" />} />
       </div>
 
-      <TecnicosMapa posicoes={(posicoes || []) as never[]} />
+      <TecnicosMapa posicoes={posicoes || []} />
 
       {/* Equipe */}
       <div className="card mb-6 p-4">
@@ -119,9 +120,7 @@ export async function CampoCentral() {
                   </p>
                   <p className="text-xs text-slate-500">
                     Téc.: {a.tecnico || "—"}
-                    {/* @ts-expect-error relação */}
                     {a.clientes?.nome && ` • ${a.clientes.nome}`}
-                    {/* @ts-expect-error relação */}
                     {a.clientes?.telefone && ` • ${formatTelefone(a.clientes.telefone)}`}
                   </p>
                   {a.endereco && (
@@ -171,7 +170,6 @@ export async function CampoCentral() {
                         {formatNumeroOS(o.numero)}
                       </Link>
                     </td>
-                    {/* @ts-expect-error relação */}
                     <td>{o.clientes?.nome || "—"}</td>
                     <td>{o.tecnico || "—"}</td>
                     <td><StatusBadge status={o.status} /></td>

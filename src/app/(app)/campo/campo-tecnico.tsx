@@ -117,27 +117,18 @@ export async function CampoTecnico({ profile }: { profile: Profile }) {
     checkin_lng: a.checkin_lng,
     checkin_at: a.checkin_at,
     checkout_at: a.checkout_at,
-    // @ts-expect-error relação
     clienteNome: a.clientes?.nome ?? null,
-    // @ts-expect-error relação
     clienteTelefone: a.clientes?.telefone ?? null,
-    // @ts-expect-error relação
     osNumero: a.ordens_servico?.numero ?? null,
     osResumo: a.ordens_servico
       ? resumoFinanceiroOs(
           {
-          // @ts-expect-error relação
           valor_itens: Number(a.ordens_servico.valor_itens) || 0,
-          // @ts-expect-error relação
           valor_visita: Number(a.ordens_servico.valor_visita) || 0,
-          // @ts-expect-error relação
           abater_visita: Boolean(a.ordens_servico.abater_visita),
-          // @ts-expect-error relação
           desconto: Number(a.ordens_servico.desconto) || 0,
-          // @ts-expect-error relação
           acrescimo: Number(a.ordens_servico.acrescimo) || 0,
           motivo_atendimento: a.ordens_servico.motivo_atendimento,
-          // @ts-expect-error relação
           aprovado: Boolean(a.ordens_servico.aprovado),
           },
           {

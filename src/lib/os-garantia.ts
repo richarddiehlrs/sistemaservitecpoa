@@ -56,7 +56,9 @@ export function garantiaExpirandoEmBreve(
 
 const STATUS_ORIGEM_RETORNO: StatusOS[] = ["concluida", "entregue", "garantia"];
 
-export function podeAbrirRetornoGarantia(os: OrdemServico & { motivo_atendimento?: string | null }): {
+export function podeAbrirRetornoGarantia(
+  os: Pick<OrdemServico, "status" | "data_conclusao" | "garantia_dias" | "motivo_atendimento">
+): {
   ok: boolean;
   motivo?: string;
 } {

@@ -106,7 +106,6 @@ export default async function ManutencaoPage() {
                     )}
                   </div>
                   <p className="mt-1 text-slate-600">
-                    {/* @ts-expect-error relação */}
                     {o.clientes?.nome || "Cliente"} • {o.tipo_atendimento}
                   </p>
                   <ul className="mt-2 list-inside list-disc text-xs text-amber-800">

@@ -14,7 +14,7 @@ export function ConfirmButton({
   confirmLabel = "Excluir",
   successMsg,
 }: {
-  action: () => Promise<ActionResult | void>;
+  action: () => Promise<ActionResult<unknown> | void>;
   children: React.ReactNode;
   className?: string;
   title?: string;

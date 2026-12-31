@@ -23,6 +23,7 @@ import { getConfig } from "@/lib/config";
 import { requireProfile } from "@/lib/auth-guard";
 import { osAtribuidaAoProfile, podeVerLucroOs } from "@/lib/os-acesso";
 import { temPermissao } from "@/lib/permissoes";
+import { hrefEditarCliente } from "@/lib/cliente-edicao";
 import { TURNO_LABEL } from "@/lib/turnos";
 import {
   formatCurrency,
@@ -113,15 +114,16 @@ export default async function OrdemDetalhePage({
         .order("data", { ascending: false }),
       getConfig(),
       carregarEquipamentosOs(supabase, id),
-      supabase.from("os_etapas" as never).select("id, etapa, observacao, previsao, created_at").eq("os_id", id).order("created_at"),
+      supabase.from("os_etapas").select("id, etapa, observacao, previsao, created_at").eq("os_id", id).order("created_at"),
     ]);
+
+  // Visita que vale hoje: ignora canceladas e as que foram reagendadas.
+  const visitaAtual = (agendamentos || []).find((a) => !["cancelado", "reagendado"].includes(a.status));
 
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "");
   const portalUrl = siteUrl ? `${siteUrl}/os/${os.aprovacao_token}` : "";
 
-  // @ts-expect-error relação embutida
   const cliente = os.clientes;
-  // @ts-expect-error relação embutida
   const equip = os.equipamentos;
   const equips = equipamentosOs.length > 0 ? equipamentosOs : equip ? [equip] : [];
 
@@ -169,7 +171,7 @@ export default async function OrdemDetalhePage({
     );
   const ehOficina = os.tipo_atendimento === "oficina";
   const retornoGarantia = isRetornoGarantia(os);
-  const abrirRetorno = podeAbrirRetornoGarantia(os as never);
+  const abrirRetorno = podeAbrirRetornoGarantia(os);
   const fimGarantia = dataFimGarantiaOs(os);
   const podeAbrirRetornoGarantiaBtn =
     !ehTecnico && temPermissao(profile.papel, "ordens_editar") && abrirRetorno.ok;
@@ -284,6 +286,14 @@ export default async function OrdemDetalhePage({
                     .filter(Boolean)
                     .join(", ")}
                 </p>
+                {cliente?.id && temPermissao(profile.papel, "clientes_criar") && (
+                  <Link
+                    href={hrefEditarCliente(cliente.id, `/ordens/${id}`)}
+                    className="btn-secondary mt-3"
+                  >
+                    <Pencil className="h-4 w-4" /> Editar cliente
+                  </Link>
+                )}
               </div>
               <div>
                 <h3 className="mb-2 text-xs font-semibold uppercase text-slate-400">
@@ -424,17 +434,17 @@ export default async function OrdemDetalhePage({
             )}
 
           <LinhaTempoOs
-            etapas={(etapasOs || []) as unknown as EtapaRegistrada[]}
+            etapas={etapasOs || []}
             disponiveis={etapasDisponiveis({
               status: os.status as StatusOS,
               aprovado: Boolean(os.aprovado),
-              local: ((os as { local_equipamento?: string }).local_equipamento ?? "cliente") as LocalEquipamento,
+              local: (os.local_equipamento ?? "cliente") as LocalEquipamento,
               tipoAtendimento: os.tipo_atendimento,
             })}
-            local={((os as { local_equipamento?: string }).local_equipamento ?? "cliente") as LocalEquipamento}
+            local={(os.local_equipamento ?? "cliente") as LocalEquipamento}
             action={registrarEtapaOs.bind(null, id)}
             agendarEntrega={
-              os.status === "concluida" && (os as { local_equipamento?: string }).local_equipamento === "oficina"
+              os.status === "concluida" && os.local_equipamento === "oficina"
                 ? agendarDevolucaoOs.bind(null, id)
                 : undefined
             }
@@ -484,8 +494,8 @@ export default async function OrdemDetalhePage({
                 valorTotal={valorTotal}
                 portalUrl={portalUrl}
                 dataPrevisao={os.data_previsao}
-                turno={os.turno || agendamentos?.[0]?.turno}
-                horaInicio={agendamentos?.[0]?.hora_inicio}
+                turno={os.turno || visitaAtual?.turno}
+                horaInicio={visitaAtual?.hora_inicio}
                 tecnico={os.tecnico}
                 empresaNome={config.nome}
                 empresaTelefone={config.telefone}

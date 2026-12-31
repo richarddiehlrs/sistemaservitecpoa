@@ -35,7 +35,6 @@ export default async function PainelAtendimentosPage() {
     tecnico: o.tecnico,
     data_previsao: o.data_previsao,
     prioridade: o.prioridade,
-    // @ts-expect-error relação
     cliente_nome: o.clientes?.nome || "—",
     local: ((o as { local_equipamento?: string }).local_equipamento ?? "cliente") as OsPainel["local"],
     etapa: (o as { etapa_atual?: string | null }).etapa_atual ?? null,

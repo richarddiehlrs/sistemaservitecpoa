@@ -5,11 +5,6 @@ const nextConfig = {
     // Upload de extrato bancário (OFX/CSV/PDF) via Server Action
     serverActions: { bodySizeLimit: "10mb" },
   },
-  typescript: {
-    // Tipos do banco são mantidos à mão; não bloqueia o build de produção.
-    // Para checagem estrita, rode `npx tsc --noEmit` no desenvolvimento.
-    ignoreBuildErrors: true,
-  },
 };
 
 export default nextConfig;

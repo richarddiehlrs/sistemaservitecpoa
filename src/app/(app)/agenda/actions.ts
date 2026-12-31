@@ -22,6 +22,7 @@ import {
   validarCheckinOs,
 } from "@/lib/checkin-os";
 import { safeAction, type ActionResult } from "@/lib/action-result";
+import type { UpdateDe, Agendamento } from "@/types/database";
 
 async function garantirAtribuicaoCampo(
   supabase: Awaited<ReturnType<typeof createClient>>,
@@ -50,7 +51,7 @@ function assertSupabaseOk(error: { message: string } | null, ctx: string) {
   if (error) throw new Error(`${ctx}: ${error.message}`);
 }
 
-function str(v: FormDataEntryValue | null): string | null {
+function str(v: FormDataEntryValue | null | undefined): string | null {
   const s = v == null ? "" : String(v).trim();
   return s === "" ? null : s;
 }
@@ -63,7 +64,7 @@ function coord(v: FormDataEntryValue | null | undefined): number | null {
 
 type AgEstado = {
   id: string;
-  status: string;
+  status: Agendamento["status"];
   checkin_at: string | null;
   checkout_at: string | null;
   tecnico_id: string | null;
@@ -85,12 +86,14 @@ async function carregarAgendamento(
 
 function validarCheckinAgenda(ag: AgEstado): void {
   if (ag.status === "cancelado") throw new Error("Este agendamento foi cancelado.");
+  if (ag.status === "reagendado") throw new Error("Esta visita foi reagendada. Use a visita da nova data.");
   if (ag.status === "realizado") throw new Error("Esta visita já foi finalizada.");
   if (ag.checkin_at) throw new Error("Check-in já registrado nesta visita.");
 }
 
 function validarCheckoutAgenda(ag: AgEstado): void {
   if (ag.status === "cancelado") throw new Error("Este agendamento foi cancelado.");
+  if (ag.status === "reagendado") throw new Error("Esta visita foi reagendada. Use a visita da nova data.");
   if (ag.status === "realizado") throw new Error("Esta visita já foi finalizada.");
   if (!ag.checkin_at) throw new Error("Faça o check-in antes do check-out.");
   if (ag.checkout_at) throw new Error("Check-out já registrado nesta visita.");
@@ -144,7 +147,6 @@ async function assertUmaVisitaEmAtendimento(
     .maybeSingle();
 
   if (travada) {
-    // @ts-expect-error relação
     const numero = travada.ordens_servico?.numero as number | undefined;
     const ref = numero != null ? `OS-${String(numero).padStart(5, "0")}` : travada.titulo;
     throw new Error(
@@ -302,7 +304,7 @@ async function checkinAgendamentoImpl(id: string, formData?: FormData) {
 
   const nome = nomeTecnico(profile);
   const assumir = !ag.tecnico_id && !ag.tecnico?.trim();
-  const updates: Record<string, string | number | null> = {
+  const updates: UpdateDe<"agendamentos"> = {
     checkin_at: new Date().toISOString(),
     checkin_por: profile.id,
     status: "em_atendimento",
@@ -338,7 +340,7 @@ async function checkinAgendamentoImpl(id: string, formData?: FormData) {
       const visitasRealizadas = await contarVisitasRealizadasOs(supabase, ag.os_id);
 
       const checkinOk = validarCheckinOs(
-        osCheckin as never,
+        osCheckin,
         histStatuses,
         visitasRealizadas
       );
@@ -408,7 +410,7 @@ async function checkoutAgendamentoImpl(id: string, formData?: FormData) {
   const lng = coord(formData?.get("lng"));
   const precisao = coord(formData?.get("precisao"));
 
-  const checkoutUpdates: Record<string, string | number | null> = {
+  const checkoutUpdates: UpdateDe<"agendamentos"> = {
     checkout_at: new Date().toISOString(),
     status: "realizado",
     checkout_lat: lat,
@@ -422,7 +424,7 @@ async function checkoutAgendamentoImpl(id: string, formData?: FormData) {
     const { data: os } = await supabase
       .from("ordens_servico")
       .select(
-        "status, aprovado, tipo_atendimento, valor_visita, valor_itens, abater_visita, desconto, acrescimo, custo_total, cliente_id, numero, tecnico, tecnico_id, data_previsao, turno, valor_aprovado, clientes(nome)"
+        "status, aprovado, tipo_atendimento, valor_visita, valor_itens, abater_visita, desconto, acrescimo, custo_total, cliente_id, numero, tecnico, tecnico_id, data_previsao, turno, valor_aprovado, forma_pagamento, clientes(nome)"
       )
       .eq("id", ag.os_id)
       .single();
@@ -474,7 +476,7 @@ async function checkoutAgendamentoImpl(id: string, formData?: FormData) {
               {
                 aprovado: true,
                 valor_aprovado: os.valor_aprovado,
-                status: os.status as never,
+                status: os.status,
                 valor_itens: Number(os.valor_itens),
                 valor_visita: Number(os.valor_visita),
                 abater_visita: false,
@@ -523,7 +525,7 @@ async function checkoutAgendamentoImpl(id: string, formData?: FormData) {
 
       const proximo = statusPosCheckout(
         {
-          status: (osAtual?.status ?? os.status) as never,
+          status: osAtual?.status ?? os.status,
           aprovado: Boolean(osAtual?.aprovado ?? os.aprovado),
           tipo_atendimento: osAtual?.tipo_atendimento ?? os.tipo_atendimento ?? "domicilio",
         },
@@ -677,7 +679,6 @@ async function checkoutAgendamentoImpl(id: string, formData?: FormData) {
           tecnico_id,
         });
 
-        // @ts-expect-error relação
         const clienteNome = osRetorno.clientes?.nome as string | undefined;
         notificarWhatsAppClienteSugerido({
           osId: ag.os_id,

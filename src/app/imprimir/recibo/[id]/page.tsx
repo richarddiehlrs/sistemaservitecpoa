@@ -19,9 +19,7 @@ export default async function ReciboPage({ params }: { params: Promise<{ id: str
   if (!lanc) notFound();
 
   const config = await getConfig();
-  // @ts-expect-error relação
   const cliente = lanc.clientes;
-  // @ts-expect-error relação
   const os = lanc.ordens_servico;
 
   const valor = Number(lanc.valor_pago) > 0 ? Number(lanc.valor_pago) : Number(lanc.valor);

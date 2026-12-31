@@ -7,7 +7,7 @@ import {
   podeAprovarOrcamentoPortal,
   STATUS_PORTAL_PODE_APROVAR,
 } from "@/lib/portal-aprovacao";
-import type { Database, StatusOS } from "@/types/database";
+import type { Database, StatusOS, UpdateDe } from "@/types/database";
 
 type Db = SupabaseClient<Database>;
 
@@ -100,7 +100,6 @@ export async function executarAprovacaoOs(
     };
   }
 
-  // @ts-expect-error relação embutida
   const clienteNome = os.clientes?.nome as string | undefined;
   const statusOriginal = os.status as StatusOS;
 
@@ -114,7 +113,7 @@ export async function executarAprovacaoOs(
 
   const novoStatus = statusAposAprovacao(statusOriginal);
 
-  const update: Record<string, unknown> = {
+  const update: UpdateDe<"ordens_servico"> = {
     aprovado: true,
     data_aprovacao: new Date().toISOString(),
     observacao_aprovacao: opts.obs || null,
@@ -225,7 +224,6 @@ export async function requererReaprovacaoSeValoresMudaram(
     });
 
     if (osMeta) {
-      // @ts-expect-error relação embutida
       const clienteNome = osMeta.clientes?.nome as string | undefined;
       await notificarReaprovacaoOrcamento({
         osId,

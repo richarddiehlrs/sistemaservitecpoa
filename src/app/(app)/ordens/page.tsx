@@ -9,6 +9,7 @@ import { ExcluirOrdemButton } from "@/components/excluir-ordem-button";
 import { MotivoOsBadge } from "@/components/motivo-os-badge";
 import { STATUS_OS_LABEL, formatCurrency, formatDate, formatNumeroOS } from "@/lib/format";
 import { excluirOrdem } from "./actions";
+import type { StatusOS } from "@/types/database";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +31,7 @@ export default async function OrdensPage({
     .select("id, numero, status, valor_total, data_abertura, defeito_relatado, tecnico, motivo_atendimento, clientes(nome)", { count: "exact" })
     .order("data_abertura", { ascending: false });
 
-  if (status) query = query.eq("status", status);
+  if (status) query = query.eq("status", status as StatusOS);
   if (motivo === "retorno_garantia") query = query.eq("motivo_atendimento", "retorno_garantia");
   if (profile.papel === "tecnico") {
     const nome = nomeTecnico(profile);
@@ -51,7 +52,6 @@ export default async function OrdensPage({
 
   const csvRows = lista.map((os) => [
     formatNumeroOS(os.numero),
-    // @ts-expect-error relação
     os.clientes?.nome ?? "",
     os.defeito_relatado ?? "",
     formatDate(os.data_abertura),
@@ -159,7 +159,6 @@ export default async function OrdensPage({
                       </Link>
                       <MotivoOsBadge motivo={os.motivo_atendimento} />
                     </td>
-                    {/* @ts-expect-error relação embutida */}
                     <td>{os.clientes?.nome ?? "-"}</td>
                     <td className="max-w-xs truncate">{os.defeito_relatado || "-"}</td>
                     {profile.papel !== "tecnico" && (
