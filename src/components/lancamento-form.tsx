@@ -1,5 +1,6 @@
 "use client";
 
+import { aoEnviar } from "@/lib/ao-enviar";
 import { useState } from "react";
 import { Loader2, Plus, X } from "lucide-react";
 import type { CategoriaFinanceira } from "@/types/database";
@@ -45,7 +46,7 @@ export function LancamentoForm({
             <X className="h-5 w-5" />
           </button>
         </div>
-        <form action={handle} className="space-y-4">
+        <form onSubmit={aoEnviar(handle)} className="space-y-4">
           <div className="flex rounded-lg border border-slate-200 p-0.5 text-sm">
             <button type="button" onClick={() => setTipo("receita")}
               className={`flex-1 rounded-md py-1.5 ${tipo === "receita" ? "bg-green-600 text-white" : "text-slate-600"}`}>

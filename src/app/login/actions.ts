@@ -11,14 +11,14 @@ export async function login(_prev: unknown, formData: FormData) {
   const redirectTo = safeRedirectPath(String(formData.get("redirect") || "/dashboard"));
 
   if (!email || !password) {
-    return { error: "Informe e-mail e senha." };
+    return { error: "Informe e-mail e senha.", email };
   }
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
 
   if (error) {
-    return { error: "Credenciais inválidas. Verifique e-mail e senha." };
+    return { error: "Credenciais inválidas. Verifique e-mail e senha.", email };
   }
 
   const { data: { user } } = await supabase.auth.getUser();
@@ -31,7 +31,7 @@ export async function login(_prev: unknown, formData: FormData) {
       .maybeSingle();
     if (profile && !profile.ativo) {
       await supabase.auth.signOut();
-      return { error: "Conta inativa. Solicite liberação ao administrador." };
+      return { error: "Conta inativa. Solicite liberação ao administrador.", email };
     }
     const papel = (profile?.papel as Papel) || "tecnico";
     destino = papel === "tecnico" ? homePorPapel("tecnico") : destino;

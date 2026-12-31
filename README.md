@@ -2,7 +2,7 @@
 
 ERP completo para assistência técnica de eletrodomésticos — **domicílio** e **oficina**. Gestão de **clientes**, **ordens de serviço**, **painel de atendimentos**, **agenda**, **equipe de campo**, **financeiro**, **DRE**, **portal do cliente** e **notificações profissionais**.
 
-**Stack:** Next.js 14 (App Router) · TypeScript · Tailwind CSS · Supabase (Postgres + Auth + Storage + Realtime) · PWA com notificações push.
+**Stack:** Next.js 16 (App Router) · TypeScript · Tailwind CSS · Supabase (Postgres + Auth + Storage + Realtime) · PWA com notificações push.
 
 **Deploy:** [Vercel](https://vercel.com) · Repositório: [github.com/richarddiehlrs/sistemaservitecpoa](https://github.com/richarddiehlrs/sistemaservitecpoa)
 
@@ -272,7 +272,7 @@ scripts/gen-vapid.mjs      # Gera chaves push no .env.local
 public/sw.js               # Service worker (cache + push)
 vercel.json                # Cron resumo diário de alertas
 src/
-  middleware.ts            # Auth e redirecionamento por papel
+  proxy.ts                 # Auth e redirecionamento por papel
   lib/
     permissoes.ts          # Matriz admin / atendente / técnico
     agenda-os.ts           # Sincronização OS → agenda

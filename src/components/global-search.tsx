@@ -36,7 +36,7 @@ export function GlobalSearch({
   const [clientes, setClientes] = useState<CliRes[]>([]);
   const [ordens, setOrdens] = useState<OsRes[]>([]);
   const ref = useRef<HTMLDivElement>(null);
-  const deb = useRef<ReturnType<typeof setTimeout>>();
+  const deb = useRef<ReturnType<typeof setTimeout>>(undefined);
   const filtroTecnico = filtroTecnicoOr(papel, userId, userNome);
 
   useEffect(() => {

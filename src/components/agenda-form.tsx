@@ -1,5 +1,6 @@
 "use client";
 
+import { aoEnviar } from "@/lib/ao-enviar";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Plus, Search, X, UserCheck, Wrench } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -41,7 +42,7 @@ export function AgendaForm({
   const [endereco, setEndereco] = useState("");
   const [tecnicoId, setTecnicoId] = useState("");
   const [osId, setOsId] = useState("");
-  const debounceRef = useRef<ReturnType<typeof setTimeout>>();
+  const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
     if (cliente || !busca.trim()) {
@@ -127,7 +128,7 @@ export function AgendaForm({
           </button>
         </div>
 
-        <form action={handle} className="space-y-4">
+        <form onSubmit={aoEnviar(handle)} className="space-y-4">
           {osOpcoes.length > 0 && (
             <div>
               <label className="label flex items-center gap-1">

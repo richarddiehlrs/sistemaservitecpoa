@@ -40,7 +40,7 @@ export function ConfirmButton({
         const err = e as { digest?: string; message?: string };
         if (
           typeof err?.digest === "string" &&
-          (err.digest.startsWith("NEXT_REDIRECT") || err.digest.startsWith("NEXT_NOT_FOUND"))
+          (err.digest.startsWith("NEXT_REDIRECT") || err.digest.startsWith("NEXT_HTTP_ERROR_FALLBACK"))
         ) {
           throw e; // deixa o redirect/notFound acontecer
         }

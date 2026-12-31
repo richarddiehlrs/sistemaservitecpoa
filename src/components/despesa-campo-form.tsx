@@ -1,5 +1,6 @@
 "use client";
 
+import { aoEnviar } from "@/lib/ao-enviar";
 import { useState } from "react";
 import { Loader2, Plus, X, Fuel, Utensils, Car, Wrench, Receipt } from "lucide-react";
 import type { ActionResult } from "@/lib/action-result";
@@ -67,7 +68,7 @@ export function DespesaCampoForm({
           })}
         </div>
 
-        <form action={handle} className="space-y-3">
+        <form onSubmit={aoEnviar(handle)} className="space-y-3">
           <div>
             <label className="label">Valor (R$) *</label>
             <input name="valor" type="number" step="0.01" min="0.01" required className="input text-lg" placeholder="0,00" />

@@ -1,5 +1,6 @@
 "use client";
 
+import { aoEnviar } from "@/lib/ao-enviar";
 import { useState } from "react";
 import { Loader2, Plus, Pencil, X } from "lucide-react";
 import type { CategoriaFinanceira, DespesaRecorrente } from "@/types/database";
@@ -53,7 +54,7 @@ export function RecorrenteForm({
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <form action={handle} className="space-y-4">
+            <form onSubmit={aoEnviar(handle)} className="space-y-4">
               <div>
                 <label className="label">Descrição *</label>
                 <input name="descricao" required className="input" placeholder="Aluguel, Internet, etc."

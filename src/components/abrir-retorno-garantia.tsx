@@ -35,7 +35,7 @@ export function AbrirRetornoGarantia({
         const digest = (err as { digest?: string })?.digest;
         if (
           typeof digest === "string" &&
-          (digest.startsWith("NEXT_REDIRECT") || digest.startsWith("NEXT_NOT_FOUND"))
+          (digest.startsWith("NEXT_REDIRECT") || digest.startsWith("NEXT_HTTP_ERROR_FALLBACK"))
         ) {
           throw err;
         }
