@@ -44,11 +44,11 @@ export async function transicionarStatusOs(supabase: Db, opts: TransicaoOsOpts) 
   if (osAntes.status === opts.status) return { mudou: false as const };
 
   if (opts.papel) {
-    validarTransicaoStatus(osAntes.status as StatusOS, opts.status, opts.papel, {
+    validarTransicaoStatus(osAntes.status as StatusOS, opts.status, {
       sistema: opts.sistema,
     });
   } else if (opts.sistema) {
-    validarTransicaoStatus(osAntes.status as StatusOS, opts.status, "admin", {
+    validarTransicaoStatus(osAntes.status as StatusOS, opts.status, {
       sistema: true,
     });
   } else {

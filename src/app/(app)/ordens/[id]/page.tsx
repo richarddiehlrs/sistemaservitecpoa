@@ -142,7 +142,7 @@ export default async function OrdemDetalhePage({
   const lucroOs = calcLucroOs(lancamentosAtivos);
 
   const statusAction = alterarStatusForm.bind(null, id);
-  const transicoesStatus = transicoesPermitidas(os.status as StatusOS, profile.papel);
+  const transicoesStatus = transicoesPermitidas(os.status as StatusOS);
   const podeEditarOs =
     profile.papel === "admin" ||
     !["concluida", "entregue", "cancelada"].includes(os.status);

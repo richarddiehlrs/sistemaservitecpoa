@@ -117,8 +117,7 @@ OS concluída, entregue ou cancelada só pode ser editada pelo admin.
 
 | Quem | Regra |
 |------|-------|
-| Admin e atendente | Qualquer status. A tela separa "Próximo passo" de "Corrigir para" e mostra os efeitos antes de confirmar |
-| Técnico | Só as transições de campo. Conclusão e cliente ausente têm fluxo próprio |
+| Admin, atendente e técnico (nas OS dele) | Qualquer status. A tela separa "Próximo passo" de "Corrigir para" e mostra os efeitos antes de confirmar |
 | Sistema | Check-in, check-out, etapas e reagendamento, com matriz própria |
 
 **Efeitos para saber:**
@@ -126,7 +125,8 @@ OS concluída, entregue ou cancelada só pode ser editada pelo admin.
 - Reabrir uma OS concluída limpa a data de conclusão: ela sai do faturamento até ser concluída de novo.
 - Lançamento com dinheiro recebido ou pago **nunca** é cancelado pela mudança de status.
 - Reativar uma OS cancelada já aprovada reaproveita a receita, sem duplicar.
-- Pedir peça sem orçamento aprovado leva a OS para `aguardando_aprovacao`.
+- Na mudança manual, concluir ou entregar uma OS com valores ainda não aprovados marca o orçamento como aprovado; `aguardando_peca` sem aprovação mantém o orçamento em aberto.
+- No check-out, pedir peça com itens não aprovados leva a OS para `aguardando_aprovacao`.
 
 A aprovação tem caminho próprio: `executarAprovacaoOs` (`src/lib/aprovacao-os.ts`) no ERP e a função `portal_aprovar_orcamento` no portal. A equipe também aprova com a visita marcada ou em andamento; o portal, não.
 

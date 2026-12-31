@@ -16,6 +16,7 @@ import {
   executarAprovacaoOs,
   orcamentoAprovadoMudou,
   requererReaprovacaoSeValoresMudaram,
+  calcValorAprovadoOs,
 } from "@/lib/aprovacao-os";
 import {
   calcTotaisOs,
@@ -32,7 +33,7 @@ import {
 import { transicionarStatusOs } from "@/lib/transicao-os";
 import { aplicarEtapaOs } from "@/lib/etapas-os-servidor";
 import { ORDEM_ETAPAS, type EtapaOs } from "@/lib/etapas-os";
-import { STATUS_OS_BLOQUEADO_EDICAO, validarTransicaoStatus } from "@/lib/transicao-status";
+import { STATUS_OS_BLOQUEADO_EDICAO } from "@/lib/transicao-status";
 import { sincronizarAgendamentoOs } from "@/lib/agenda-os";
 import { limparDadosVinculadosOs } from "@/lib/limpar-os";
 import {
@@ -40,7 +41,8 @@ import {
   notificarClienteAusente,
 } from "@/lib/notificacoes";
 import type { StatusOS, TipoAtendimento, InsertDe } from "@/types/database";
-import { podeAbrirRetornoGarantia } from "@/lib/os-garantia";
+import { isRetornoGarantia, podeAbrirRetornoGarantia } from "@/lib/os-garantia";
+import { STATUS_EQUIPE_PODE_APROVAR } from "@/lib/portal-aprovacao";
 import { assertFormData, safeAction, type ActionResult } from "@/lib/action-result";
 
 function lerTipoAtendimento(formData: FormData): TipoAtendimento {
@@ -562,25 +564,42 @@ async function alterarStatusImpl(
 
   const { data: osAtual } = await supabase
     .from("ordens_servico")
-    .select("status, tecnico_id, tecnico, aprovado")
+    .select(
+      "status, tecnico_id, tecnico, aprovado, motivo_atendimento, valor_itens, valor_visita, abater_visita, desconto, acrescimo"
+    )
     .eq("id", id)
     .single();
   if (!osAtual) throw new Error("OS não encontrada.");
 
   assertOsAtribuida(profile, osAtual);
 
-  let statusEfetivo = status;
-  let observacaoEfetiva = observacao;
-  if (status === "aguardando_peca" && !osAtual.aprovado) {
-    statusEfetivo = "aguardando_aprovacao";
-    observacaoEfetiva = [observacao, "Peça necessária — aguardando aprovação do orçamento"]
-      .filter(Boolean)
-      .join(". ");
+  const fechar = status === "concluida" || status === "entregue";
+  const temItens = Number(osAtual.valor_itens) > 0;
+  // Concluir ou entregar com valores e sem aprovação: quem muda está confirmando que o cliente aprovou
+  const aprovar =
+    !osAtual.aprovado &&
+    (status === "aprovada" || (fechar && temItens && !isRetornoGarantia(osAtual)));
+
+  if (aprovar && calcValorAprovadoOs(osAtual) <= 0) {
+    throw new Error("Informe os valores (serviços/peças ou visita) antes de aprovar.");
   }
 
-  // Já aprovada (ex.: reabrindo uma OS concluída): só muda o status, sem reaprovar
-  if (status === "aprovada" && !osAtual.aprovado) {
-    validarTransicaoStatus(osAtual.status as StatusOS, "aprovada", profile.papel);
+  // Cancelada, ausente ou finalizada: reabre antes de aprovar ou de lançar no financeiro
+  if (
+    (aprovar && !STATUS_EQUIPE_PODE_APROVAR.includes(osAtual.status)) ||
+    (osAtual.status === "cancelada" && fechar && (temItens || osAtual.aprovado))
+  ) {
+    await transicionarStatusOs(supabase, {
+      osId: id,
+      status: "em_analise",
+      observacao: "Reaberta para mudar o status",
+      origem: "erp",
+      papel: profile.papel,
+      skipNotificacao: true,
+    });
+  }
+
+  if (aprovar) {
     const result = await executarAprovacaoOs(supabase, {
       osId: id,
       obs: observacao ?? null,
@@ -588,30 +607,44 @@ async function alterarStatusImpl(
     });
     if (!result.ok) throw new Error(result.erro);
 
-    revalidatePath("/financeiro");
-    revalidatePath("/dashboard");
-    revalidatePath("/dre");
-    revalidatePath("/relatorios");
-    revalidatePath("/financeiro/fluxo");
-    revalidatePath(`/ordens/${id}`);
-    revalidatePath("/ordens");
-    revalidatePath("/agenda");
-    revalidatePath("/campo");
-    revalidatePath("/painel");
-    return;
+    if (status === "aprovada") {
+      // Com visita marcada ou em andamento a aprovação não muda o status: aplica o escolhido
+      if (["em_roteiro", "em_execucao", "aguardando_peca"].includes(osAtual.status)) {
+        await transicionarStatusOs(supabase, {
+          osId: id,
+          status: "aprovada",
+          observacao,
+          origem: "erp",
+          papel: profile.papel,
+        });
+      }
+
+      revalidatePath("/financeiro");
+      revalidatePath("/dashboard");
+      revalidatePath("/dre");
+      revalidatePath("/relatorios");
+      revalidatePath("/financeiro/fluxo");
+      revalidatePath(`/ordens/${id}`);
+      revalidatePath("/ordens");
+      revalidatePath("/agenda");
+      revalidatePath("/campo");
+      revalidatePath("/painel");
+      return;
+    }
   }
 
   const result = await transicionarStatusOs(supabase, {
     osId: id,
-    status: statusEfetivo,
-    observacao: observacaoEfetiva,
+    status,
+    observacao,
     origem: "erp",
     papel: profile.papel,
   });
 
   if (
     result.mudou &&
-    statusEfetivo === "aguardando_peca" &&
+    status === "aguardando_peca" &&
+    osAtual.aprovado &&
     formData?.get("registrar_pagamento_peca") === "on"
   ) {
     const valor = parseNumForm(formData.get("valor_recebido"));
@@ -636,7 +669,7 @@ async function alterarStatusImpl(
     }
   }
 
-  if (result.mudou && (statusEfetivo === "cancelada" || statusEfetivo === "concluida")) {
+  if (result.mudou && (status === "cancelada" || status === "concluida")) {
     revalidatePath("/financeiro");
     revalidatePath("/dashboard");
     revalidatePath("/dre");

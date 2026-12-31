@@ -122,13 +122,6 @@ export function OsStatusControl({
         onChange={(e) => setObs(e.target.value)}
       />
 
-      {indoParaPeca && !aprovado && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-          Orçamento ainda não aprovado — a OS ficará{" "}
-          <strong>aguardando aprovação</strong>. Registre o pagamento depois, quando o cliente autorizar.
-        </p>
-      )}
-
       {podePagamentoPeca && (
         <div className="rounded-lg border border-orange-200 bg-orange-50/60 p-3 space-y-2">
           <label className="flex items-start gap-2 text-xs text-slate-700">
