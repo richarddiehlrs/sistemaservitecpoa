@@ -20,7 +20,8 @@ export type Permissao =
   | "dre"
   | "catalogo"
   | "usuarios"
-  | "configuracoes";
+  | "configuracoes"
+  | "nota_fiscal";
 
 const MATRIZ: Record<Papel, Permissao[]> = {
   admin: [
@@ -28,14 +29,14 @@ const MATRIZ: Record<Papel, Permissao[]> = {
     "ordens", "ordens_criar", "ordens_editar", "ordens_excluir",
     "clientes", "clientes_criar",
     "financeiro", "financeiro_fluxo", "financeiro_recorrentes", "despesas_campo", "campo_central",
-    "relatorios", "dre", "catalogo", "usuarios", "configuracoes",
+    "relatorios", "dre", "catalogo", "usuarios", "configuracoes", "nota_fiscal",
   ],
   atendente: [
     "dashboard", "agenda", "agenda_criar", "agenda_checkin",
     "ordens", "ordens_criar", "ordens_editar",
     "clientes", "clientes_criar",
     "financeiro", "financeiro_fluxo", "financeiro_recorrentes",
-    "relatorios", "dre", "catalogo", "campo_central",
+    "relatorios", "dre", "catalogo", "campo_central", "nota_fiscal",
   ],
   tecnico: [
     "agenda", "agenda_checkin",

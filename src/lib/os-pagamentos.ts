@@ -1,5 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { calcValorTotalCliente } from "@/lib/os-valores";
+import {
+  calcReceitaFaturamentoOs,
+  calcSaldoAReceber,
+  calcValorTotalCliente,
+  totalParaExibicao,
+} from "@/lib/os-valores";
 import { criarReceitaPendenteOs } from "@/lib/os-financeiro";
 import type { Database } from "@/types/database";
 
@@ -33,9 +38,17 @@ export function calcValorSinal(saldoCliente: number, percentual: number): number
   return Math.round(saldoCliente * (pct / 100) * 100) / 100;
 }
 
-/** Saldo restante após pagamentos já registrados na receita. */
-export function calcSaldoRestanteOs(saldoCliente: number, valorPagoReceita: number): number {
-  return Math.max(0, Math.round((saldoCliente - Number(valorPagoReceita || 0)) * 100) / 100);
+/** Quanto já foi recebido em cada OS (receita ativa). */
+export async function valorPagoPorOs(supabase: Db, osIds: string[]): Promise<Map<string, number>> {
+  if (!osIds.length) return new Map();
+  const { data, error } = await supabase
+    .from("lancamentos_financeiros")
+    .select("os_id, valor_pago")
+    .in("os_id", osIds)
+    .eq("tipo", "receita")
+    .neq("status", "cancelado");
+  if (error) throw new Error(`Não foi possível consultar os pagamentos da OS: ${error.message}`);
+  return new Map((data || []).map((r) => [String(r.os_id), Number(r.valor_pago) || 0]));
 }
 
 /** Garante receita pendente (após aprovação) antes de registrar pagamento. */
@@ -135,6 +148,14 @@ export async function resumoFinanceiroOsCompleto(
     Number(os.acrescimo)
   );
 
+  const faturamento = calcReceitaFaturamentoOs(
+    Number(os.valor_itens),
+    Number(os.valor_visita),
+    os.abater_visita,
+    Number(os.desconto),
+    Number(os.acrescimo)
+  );
+
   const { data: receita } = await supabase
     .from("lancamentos_financeiros")
     .select("valor, valor_pago, status")
@@ -150,9 +171,9 @@ export async function resumoFinanceiroOsCompleto(
     (Boolean(os.abater_visita) && Number(os.valor_visita) > 0 && valorPago > 0);
 
   return {
-    totalCliente: saldoCliente,
+    totalCliente: totalParaExibicao(saldoCliente, faturamento, valorPago),
     valorPago,
-    saldoRestante: calcSaldoRestanteOs(saldoCliente, valorPago),
+    saldoRestante: calcSaldoAReceber({ totalCliente: saldoCliente, faturamento, valorPago }),
     statusReceita: receita?.status ?? null,
     visitaPaga,
     pagamentos,

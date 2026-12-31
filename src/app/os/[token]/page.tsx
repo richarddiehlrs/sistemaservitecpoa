@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { CheckCircle2, Clock, UserX } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { linhaEndereco } from "@/lib/endereco-portal";
+import { carregarEnderecoPortal } from "@/lib/portal-endereco";
 import { OsAprovar } from "@/components/os-aprovar";
 import { PortalQrCodes } from "@/components/portal-qr-codes";
 import { PortalAcompanhamento } from "@/components/portal-visita";
@@ -18,6 +20,7 @@ import {
   STATUS_OS_LABEL,
 } from "@/lib/format";
 import { calcValorTotalCliente } from "@/lib/os-valores";
+import { carregarPagamentoPortal } from "@/lib/portal-pagamento";
 import { podeAprovarOrcamentoPortal } from "@/lib/portal-aprovacao";
 import { OrcamentoResumoCliente } from "@/components/orcamento-resumo-cliente";
 
@@ -31,10 +34,11 @@ export default async function PortalOsPage({
   const { token } = await params;
   const supabase = await createClient();
 
-  const [{ data, error }, { data: etapasData }] = await Promise.all([
+  const [{ data, error }, { data: etapasData }, enderecoCompleto] = await Promise.all([
     supabase.rpc("os_publica", { p_token: token }),
     // Linha do tempo (0040); se a função ainda não existir, o portal segue sem ela
     supabase.rpc("os_publica_etapas", { p_token: token }),
+    carregarEnderecoPortal(token),
   ]);
   const os = data as any;
   const etapasPortal = (Array.isArray(etapasData) ? etapasData : []) as EtapaPortal[];
@@ -56,6 +60,14 @@ export default async function PortalOsPage({
     Number(os.desconto),
     Number(os.acrescimo)
   );
+  const pagamento = await carregarPagamentoPortal(token, {
+    status: String(os.status),
+    valor_itens: Number(os.valor_itens),
+    valor_visita: Number(os.valor_visita),
+    abater_visita: Boolean(os.abater_visita),
+    desconto: Number(os.desconto),
+    acrescimo: Number(os.acrescimo),
+  });
   const podeAprovar = podeAprovarOrcamentoPortal({
     aprovado: Boolean(os.aprovado),
     status: os.status,
@@ -70,6 +82,46 @@ export default async function PortalOsPage({
   const nps = os.nps as { nota?: number; comentario?: string | null } | null;
   const mostrarNps = ["concluida", "entregue"].includes(os.status);
   const retornoGarantia = os.motivo_atendimento === "retorno_garantia";
+
+  const endereco = linhaEndereco(enderecoCompleto ?? os.cliente);
+
+  // Itens e total: logo abaixo do botão enquanto o cliente precisa aprovar; depois, no fim
+  const orcamento = (
+    <div className="card mb-4 overflow-hidden">
+      <div className="border-b border-slate-200 px-5 py-3">
+        <h2 className="font-semibold text-slate-900">Orçamento</h2>
+      </div>
+      {itens.length > 0 && (
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="bg-slate-50 text-left text-xs text-slate-500">
+              <th className="px-5 py-2">Descrição</th>
+              <th className="px-3 py-2 text-center">Qtd</th>
+              <th className="px-5 py-2 text-right">Subtotal</th>
+            </tr>
+          </thead>
+          <tbody>
+            {itens.map((it, i) => (
+              <tr key={i} className="border-t border-slate-100">
+                <td className="px-5 py-2">{it.descricao}</td>
+                <td className="px-3 py-2 text-center">{it.quantidade}</td>
+                <td className="px-5 py-2 text-right">{formatCurrency(it.subtotal)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <div className="border-t border-slate-200 px-5 py-3">
+        <OrcamentoResumoCliente
+          valor_itens={Number(os.valor_itens)}
+          valor_visita={Number(os.valor_visita)}
+          abater_visita={Boolean(os.abater_visita)}
+          desconto={Number(os.desconto)}
+          acrescimo={Number(os.acrescimo)}
+        />
+      </div>
+    </div>
+  );
 
   return (
     <div className="min-h-screen bg-slate-100 py-8">
@@ -102,6 +154,16 @@ export default async function PortalOsPage({
           </div>
         </div>
 
+        {/* Aprovação: no topo, com o detalhe do orçamento logo abaixo */}
+        {podeAprovar && (
+          <>
+            <div className="card mb-4 border-2 border-emerald-500 p-5 no-print">
+              <OsAprovar token={token} total={formatCurrency(valorTotal)} equipamento={os.equipamento} />
+            </div>
+            {orcamento}
+          </>
+        )}
+
         {/* Status */}
         <div className="card mb-4 p-5">
           <div className="flex items-center justify-between">
@@ -133,6 +195,11 @@ export default async function PortalOsPage({
             <Info titulo="Cliente" valor={os.cliente?.nome || os.cliente_nome} />
             {os.cliente?.cpf_cnpj && <Info titulo="CPF/CNPJ" valor={formatCpfCnpj(os.cliente.cpf_cnpj)} />}
             {os.cliente?.telefone && <Info titulo="Telefone" valor={formatTelefone(os.cliente.telefone)} />}
+            {endereco && (
+              <div className="col-span-2">
+                <Info titulo={enderecoCompleto ? "Endereço do atendimento" : "Endereço"} valor={endereco} />
+              </div>
+            )}
             {equips.length > 1 ? (
               <div className="col-span-2">
                 <dt className="text-xs text-slate-500">Equipamentos ({equips.length})</dt>
@@ -169,7 +236,13 @@ export default async function PortalOsPage({
           {os.servico && <Bloco titulo="Serviço executado" valor={os.servico} />}
         </div>
 
-        <PortalRetornoAgendado agendamento={proximoAgendamento} />
+        <PortalRetornoAgendado
+          agendamento={
+            proximoAgendamento && enderecoCompleto
+              ? { ...proximoAgendamento, endereco }
+              : proximoAgendamento
+          }
+        />
 
         <PortalLinhaTempo etapas={etapasPortal} />
 
@@ -223,45 +296,11 @@ export default async function PortalOsPage({
           </div>
         )}
 
-        {/* Itens e total */}
-        <div className="card mb-4 overflow-hidden">
-          <div className="border-b border-slate-200 px-5 py-3">
-            <h2 className="font-semibold text-slate-900">Orçamento</h2>
-          </div>
-          {itens.length > 0 && (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-slate-50 text-left text-xs text-slate-500">
-                  <th className="px-5 py-2">Descrição</th>
-                  <th className="px-3 py-2 text-center">Qtd</th>
-                  <th className="px-5 py-2 text-right">Subtotal</th>
-                </tr>
-              </thead>
-              <tbody>
-                {itens.map((it, i) => (
-                  <tr key={i} className="border-t border-slate-100">
-                    <td className="px-5 py-2">{it.descricao}</td>
-                    <td className="px-3 py-2 text-center">{it.quantidade}</td>
-                    <td className="px-5 py-2 text-right">{formatCurrency(it.subtotal)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-          <div className="border-t border-slate-200 px-5 py-3">
-            <OrcamentoResumoCliente
-              valor_itens={Number(os.valor_itens)}
-              valor_visita={Number(os.valor_visita)}
-              abater_visita={Boolean(os.abater_visita)}
-              desconto={Number(os.desconto)}
-              acrescimo={Number(os.acrescimo)}
-            />
-          </div>
-        </div>
+        {!podeAprovar && orcamento}
 
         <PortalQrCodes
           empresaNome={empresa.nome || "Assistência Técnica"}
-          valorTotal={valorTotal}
+          pagamento={pagamento}
         />
 
         {mostrarNps && (
@@ -272,13 +311,8 @@ export default async function PortalOsPage({
           />
         )}
 
-        {/* Aprovação */}
-        {podeAprovar ? (
-          <div className="card p-5 no-print">
-            <h2 className="mb-3 font-semibold text-slate-900">Aprovar orçamento</h2>
-            <OsAprovar token={token} />
-          </div>
-        ) : os.aprovado ? (
+        {/* Comprovante da aprovação */}
+        {os.aprovado ? (
           <div className="card space-y-3 p-5 text-green-700">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-5 w-5" />

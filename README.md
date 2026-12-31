@@ -81,7 +81,7 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 - Atalhos: nova OS, despesa, escanear e agenda.
 - Pendências: OS atrasadas, visitas sem check-in e OS sem assinatura.
 - **Minhas OS (`/campo/ordens`)** em abas: em aberto, atrasadas, sem assinatura, cliente ausente e concluídas (30 dias).
-- Check-out com quatro resultados: visita/diagnóstico, serviço concluído, aguardando peça ou aparelho coletado para a oficina.
+- Check-out com quatro resultados: serviço concluído, só avaliação, precisa de peça ou aparelho levado para a oficina. Na mesma tela dá para marcar que o cliente aprovou o orçamento e registrar o pagamento.
 - **Despesas de campo:** categoria, foto do comprovante, km, litros e OS opcional. Entram já pagas no financeiro. Sem sinal, ficam guardadas no celular e são enviadas depois, sem duplicar.
 - Compartilhamento de GPS em tempo real.
 - **Pull-to-refresh** para atualizar dados no celular.
@@ -97,7 +97,8 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 - Status da visita com etapas visuais.
 - **Linha do tempo por etapas** do atendimento. O histórico interno, com observações da equipe, não aparece para o cliente.
 - Orçamento com itens e total.
-- Aprovação do orçamento com assinatura digital → **notifica admin/atendente**.
+- Endereço completo do atendimento a domicílio enquanto a OS está em andamento; depois, só bairro e cidade.
+- Aprovação do orçamento no topo da página, com assinatura digital → **notifica admin/atendente**.
 - Bloco **cliente ausente** com assinatura do técnico e foto.
 - **QR PIX** (com botão para copiar o código) e **QR Google** para pagamento e avaliação.
 - **Nota de satisfação (NPS)** depois do serviço concluído.
@@ -251,6 +252,7 @@ npm install
 | 42 | `0042_realtime_operacao.sql` | Atualização das telas em tempo real |
 | 43 | `0043_reagendamento.sql` | Reagendamento de visita |
 | 44 | `0044_tecnico_edita_cliente.sql` | Técnico edita os clientes das OS dele |
+| 50 | `0050_nota_fiscal.sql` | Nota fiscal de serviço (NFS-e): dados fiscais, certificado e notas |
 
    > **Banco já em uso:** faça um backup antes da `0037`. Ela alinha pagamentos antigos ao livro, remove visitas duplicadas e registra os ajustes em `financeiro_migracao_0037_log`.
 
@@ -279,6 +281,7 @@ cp .env.example .env.local
 | `VAPID_PRIVATE_KEY` | Push | Chave privada Web Push |
 | `VAPID_SUBJECT` | Push | `mailto:seu@email.com` |
 | `SUPABASE_SERVICE_ROLE_KEY` | Sim* | Notificações, push e ações server-side |
+| `NFSE_CHAVE` | Nota fiscal | Opcional: criptografa o certificado A1 (32 caracteres ou mais). Sem ela, usa uma chave derivada de `VAPID_PRIVATE_KEY` |
 | `CRON_SECRET` | E-mail | Protege cron de resumo diário |
 | `RESEND_API_KEY` | E-mail | Envio de e-mail resumo (opcional) |
 | `EMAIL_FROM` | E-mail | Remetente (ex.: `ServitecPoa <noreply@empresa.com>`) |
@@ -402,8 +405,8 @@ src/
 1. Admin/atendente abre **Nova OS** → tipo **Domicílio** → técnico, data e turno. O técnico também pode abrir OS, e fica como responsável.
 2. Visita entra na **Agenda** e no **Campo** do técnico (push se ativado).
 3. Técnico faz check-in, registra o diagnóstico e faz o check-out com o resultado da visita.
-4. Cliente aprova o orçamento pelo **portal** → notificação para a loja.
-5. Técnico conclui o serviço → receita no **financeiro** → **DRE** e **Resultados**.
+4. Cliente aprova o orçamento no local (marcado no check-out ou na OS) ou pelo **portal** → notificação para a loja.
+5. Técnico conclui o serviço (ou a OS conclui sozinha, se o serviço já foi feito e só faltava a aprovação) → receita no **financeiro** → **DRE** e **Resultados**.
 
 ### Oficina
 1. Abrir OS → tipo **Oficina** → impressão automática da **etiqueta QR**. Um aparelho coletado em visita também entra na oficina, sem mudar o tipo da OS.

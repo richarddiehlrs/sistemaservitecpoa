@@ -79,6 +79,8 @@ type Props = {
   itensIniciais?: OsItem[];
   catalogo?: ServicoCatalogo[];
   modoEdicao?: boolean;
+  /** Já houve visita: a data vira opcional e só marca uma nova. */
+  visitaJaRealizada?: boolean;
   tecnicoPadrao?: string;
   tecnicoIdPadrao?: string;
   tecnicoFixo?: boolean;
@@ -100,6 +102,7 @@ export function OrdemForm({
   itensIniciais = [],
   catalogo = [],
   modoEdicao = false,
+  visitaJaRealizada = false,
   tecnicoPadrao,
   tecnicoIdPadrao,
   tecnicoFixo = false,
@@ -809,13 +812,13 @@ export function OrdemForm({
           </p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="label">Data da visita *</label>
+              <label className="label">{visitaJaRealizada ? "Nova visita (deixe como está se não for voltar)" : "Data da visita *"}</label>
               <input
                 type="date"
                 name="data_previsao"
                 className="input"
-                required={ehDomicilio}
-                defaultValue={ordem?.data_previsao || hojeYmdLocal()}
+                required={ehDomicilio && !visitaJaRealizada}
+                defaultValue={ordem?.data_previsao || (visitaJaRealizada ? "" : hojeYmdLocal())}
               />
             </div>
             <div>

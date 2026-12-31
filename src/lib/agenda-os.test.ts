@@ -38,6 +38,12 @@ const opts = {
 };
 
 describe("agenda da OS com visita reagendada", () => {
+  it("editar sem mudar a data não abre outra visita depois da realizada", async () => {
+    const { supabase, escritas } = clienteFalso([{ id: "v1", status: "realizado", data: "2027-01-10", turno: "manha" }]);
+    expect(await sincronizarAgendamentoOs(supabase, { ...opts, novaVisitaSeRealizada: false })).toBe("v1");
+    expect(escritas).toHaveLength(0);
+  });
+
   it("cria uma visita nova quando só resta a reagendada", async () => {
     const { supabase, escritas } = clienteFalso([
       { id: "antiga", status: "reagendado", data: "2027-01-05", turno: "manha" },

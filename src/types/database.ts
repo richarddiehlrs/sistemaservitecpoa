@@ -431,6 +431,61 @@ export type AlertaDispensadoDb = {
 };
 
 /** Chave estrangeira do banco: é o que dá tipo a selects como `clientes(nome)`. */
+export type NfseConfig = {
+  id: number;
+  ambiente: "homologacao" | "producao";
+  versao_leiaute: "1.01" | "1.02";
+  serie: number;
+  inscricao_municipal: string | null;
+  op_simp_nac: "2" | "3" | null;
+  reg_ap_trib_sn: "1" | "2" | "3" | null;
+  reg_esp_trib: string;
+  c_trib_nac: string | null;
+  c_trib_mun: string | null;
+  c_nbs: string | null;
+  p_tot_trib_sn: number | null;
+  ibs_cst: string | null;
+  ibs_c_class_trib: string | null;
+  ibs_c_ind_op: string | null;
+  updated_at: string;
+};
+
+export type NfseCertificado = {
+  id: number;
+  conteudo_cifrado: string;
+  titular: string;
+  cnpj: string | null;
+  valido_ate: string;
+  updated_at: string;
+};
+
+export type NotaFiscal = {
+  id: string;
+  os_id: string | null;
+  os_numero: number;
+  ambiente: "homologacao" | "producao";
+  serie: number;
+  numero_dps: number;
+  id_dps: string | null;
+  status: "processando" | "autorizada" | "rejeitada" | "cancelada";
+  valor: number;
+  descricao: string;
+  competencia: string;
+  tomador_nome: string | null;
+  tomador_documento: string | null;
+  chave_acesso: string | null;
+  numero_nfse: string | null;
+  motivo: string | null;
+  xml_dps: string | null;
+  xml_nfse: string | null;
+  xml_evento: string | null;
+  criado_por: string | null;
+  emitida_em: string | null;
+  cancelada_em: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
 type Rel<Nome extends string, Coluna extends string, Tabela extends string, UmParaUm extends boolean = false> = {
   foreignKeyName: Nome;
   columns: [Coluna];
@@ -453,6 +508,16 @@ export type Database = {
   public: {
     Tables: {
       clientes: TableDef<Cliente, "nome">;
+      nfse_config: TableDef<NfseConfig, never>;
+      nfse_certificado: TableDef<NfseCertificado, "conteudo_cifrado" | "titular" | "valido_ate">;
+      notas_fiscais: TableDef<
+        NotaFiscal,
+        "os_numero" | "ambiente" | "serie" | "numero_dps" | "valor" | "descricao" | "competencia",
+        [
+          Rel<"notas_fiscais_os_id_fkey", "os_id", "ordens_servico">,
+          Rel<"notas_fiscais_criado_por_fkey", "criado_por", "profiles">,
+        ]
+      >;
       equipamentos: TableDef<
         Equipamento,
         "cliente_id" | "tipo",
@@ -613,6 +678,19 @@ export type Database = {
       };
     };
     Functions: {
+      nfse_reservar: {
+        Args: {
+          p_os_id: string;
+          p_valor: number;
+          p_limite: number;
+          p_descricao: string;
+          p_competencia: string;
+          p_tomador_nome: string | null;
+          p_tomador_documento: string | null;
+          p_criado_por: string;
+        };
+        Returns: NotaFiscal;
+      };
       os_publica: {
         Args: { p_token: string };
         Returns: unknown;

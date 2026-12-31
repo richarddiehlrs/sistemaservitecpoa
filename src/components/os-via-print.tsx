@@ -12,6 +12,7 @@ import { calcValorTotalCliente, resumoOrcamentoCliente } from "@/lib/os-valores"
 import { linhaEquipamento, type EquipamentoResumo } from "@/lib/os-equipamentos";
 import { pixCopiaCola, PIX_CHAVE_CNPJ, GOOGLE_REVIEW_URL, formatPixCnpj } from "@/lib/pix";
 import { qrImageUrl } from "@/lib/qrcode";
+import type { PagamentoPortal } from "@/lib/saldo-portal";
 import { TURNO_LABEL } from "@/lib/turnos";
 
 export type OsViaPrintData = {
@@ -83,6 +84,8 @@ export type OsViaPrintData = {
   /** meia-pagina = 2 vias na mesma folha A4 | pagina-inteira = portal / impressão completa */
   layout?: "meia-pagina" | "pagina-inteira";
   showGoogleQr?: boolean;
+  /** Situação do pagamento (portal). Sem ela, o PIX usa o total da OS. */
+  pagamento?: PagamentoPortal;
 };
 
 export function OsViaPrint(props: OsViaPrintData) {
@@ -99,6 +102,7 @@ export function OsViaPrint(props: OsViaPrintData) {
     via,
     layout = "meia-pagina",
     showGoogleQr = false,
+    pagamento,
   } = props;
 
   const inteira = layout === "pagina-inteira";
@@ -128,10 +132,12 @@ export function OsViaPrint(props: OsViaPrintData) {
     acrescimo: Number(os.acrescimo),
   });
 
+  const valorPix = !pagamento ? valorTotal : pagamento.situacao === "a_pagar" ? pagamento.saldo : 0;
+  const quitado = pagamento?.situacao === "quitado";
   const pixPayload = pixCopiaCola({
     nome: config.nome,
     cidade: config.cidade,
-    valor: valorTotal > 0 ? valorTotal : undefined,
+    valor: valorPix > 0 ? valorPix : undefined,
   });
 
   const qrSize = inteira ? 90 : 68;
@@ -260,7 +266,9 @@ export function OsViaPrint(props: OsViaPrintData) {
       <div className="via-rodape-financeiro">
         <div className="via-qrs">
           {publicUrl && <QrBox img={qrImageUrl(publicUrl, qrSize)} titulo="Portal OS" sub="Acompanhe sua OS" />}
-          <QrBox img={qrImageUrl(pixPayload, qrSize)} titulo="PIX" sub={`CNPJ ${formatPixCnpj(PIX_CHAVE_CNPJ)}`} pix />
+          {!quitado && (
+            <QrBox img={qrImageUrl(pixPayload, qrSize)} titulo="PIX" sub={`CNPJ ${formatPixCnpj(PIX_CHAVE_CNPJ)}`} pix />
+          )}
           {showGoogleQr && <QrBox img={qrImageUrl(GOOGLE_REVIEW_URL, qrSize)} titulo="Avalie" sub="Google Reviews" />}
         </div>
         <table className="via-totais">

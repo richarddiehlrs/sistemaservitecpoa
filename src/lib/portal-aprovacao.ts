@@ -5,6 +5,16 @@ export const STATUS_PORTAL_PODE_APROVAR = [
   "aguardando_aprovacao",
 ] as const;
 
+/** A equipe também pode colher a aprovação com a visita marcada ou em andamento. */
+export function podeAprovarOrcamentoEquipe(os: {
+  aprovado: boolean;
+  status: string;
+  valorTotal: number;
+}): boolean {
+  if (os.aprovado || os.valorTotal <= 0) return false;
+  return [...STATUS_PORTAL_PODE_APROVAR, "em_roteiro", "em_execucao", "aguardando_peca"].includes(os.status);
+}
+
 export function podeAprovarOrcamentoPortal(os: {
   aprovado: boolean;
   status: string;

@@ -6,6 +6,10 @@ import type { StatusOS } from "@/types/database";
 const c = (p: Partial<ContextoEtapa>): ContextoEtapa => ({ status: "em_execucao", aprovado: false, local: "cliente", tipoAtendimento: "domicilio", ...p });
 
 describe("etapas da OS", () => {
+  it("OS original de um retorno em garantia não tem etapas", () => {
+    expect(etapasDisponiveis(c({ status: "garantia", aprovado: true }))).toEqual([]);
+  });
+
   it("visita em execução sem aprovação: coletar, diagnóstico, pedir peça", () => {
     expect(etapasDisponiveis(c({}))).toEqual(["coletado_oficina", "diagnostico", "peca_solicitada", "testes"]);
   });
