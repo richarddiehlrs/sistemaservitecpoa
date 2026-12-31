@@ -93,6 +93,11 @@ describe("ordem dos campos do leiaute oficial", () => {
   const toma = "toma CPF xNome end endNac cMun CEP xLgr nro xBairro fone email";
   const prest = "prest CNPJ regTrib opSimpNac regApTribSN regEspTrib";
 
+  it("inscrição municipal vai sem pontuação, e vazia não vai", () => {
+    const im = (v: string | null) => montarDps({ ...completo, config: { ...c, inscricao_municipal: v } }).xml;
+    expect(im("123.456.7-8")).toContain("<IM>12345678</IM>");
+    expect(im(null)).not.toContain("<IM>");
+  });
   it("1.01", () => {
     expect(campos(montarDps({ ...completo, config: c }).xml)).toBe(
       `DPS infDPS tpAmb dhEmi verAplic serie nDPS dCompet tpEmit cLocEmi ${prest} ${toma} serv locPrest cLocPrestacao ` +
