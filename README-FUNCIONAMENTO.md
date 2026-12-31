@@ -577,7 +577,7 @@ Componente compartilhado: `src/components/os-via-print.tsx`.
 
 ## 11. Banco de dados — migrations
 
-A lista completa, da `0001` à `0045`, mais a `0050` (nota fiscal), está no [README.md](./README.md#configurar-o-supabase). Elas são executadas **à mão** no SQL Editor do Supabase, na ordem; o deploy na Vercel não faz isso.
+A lista completa, da `0001` à `0046`, mais a `0050` (nota fiscal), está no [README.md](./README.md#configurar-o-supabase). Elas são executadas **à mão** no SQL Editor do Supabase, na ordem; o deploy na Vercel não faz isso.
 
 O que deixa de funcionar sem as mais recentes:
 
@@ -592,6 +592,7 @@ O que deixa de funcionar sem as mais recentes:
 | `0043` | Reagendamento de visita |
 | `0044` | Técnico editar os clientes das OS dele |
 | `0045` | Fechar totais do financeiro e lista de fotos para quem não fez login; usuário desativado perde o acesso ao banco |
+| `0046` | Link do cliente não receber as observações internas do histórico |
 | `0050` | Emitir nota fiscal de serviço |
 
 ---
@@ -657,4 +658,4 @@ O sistema foi desenhado para assistência técnica real: visita abatida, custo d
 
 ---
 
-*Última revisão: dezembro de 2026, alinhada ao código até a migration 0045 e a 0050 (nota fiscal). Ao mudar uma regra de negócio ou criar uma migration, atualize este documento na mesma alteração.*
+*Última revisão: dezembro de 2026, alinhada ao código até a migration 0046 e a 0050 (nota fiscal). Ao mudar uma regra de negócio ou criar uma migration, atualize este documento na mesma alteração.*

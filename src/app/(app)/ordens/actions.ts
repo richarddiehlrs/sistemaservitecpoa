@@ -36,7 +36,7 @@ import { lerPagamentoFechamento, type PagamentoFechamento } from "@/lib/pagament
 import { ORDEM_ETAPAS, type EtapaOs } from "@/lib/etapas-os";
 import { STATUS_OS_BLOQUEADO_EDICAO } from "@/lib/transicao-status";
 import { sincronizarAgendamentoOs } from "@/lib/agenda-os";
-import { limparDadosVinculadosOs } from "@/lib/limpar-os";
+import { caminhosFotosOs, limparDadosVinculadosOs, removerFotosStorage } from "@/lib/limpar-os";
 import {
   notificarOsNova,
   notificarClienteAusente,
@@ -1179,10 +1179,13 @@ async function excluirOrdemImpl(id: string) {
     .eq("id", id)
     .single();
 
+  const fotos = await caminhosFotosOs(supabase, id);
   await limparDadosVinculadosOs(supabase, id, os?.numero);
 
   const { error } = await supabase.from("ordens_servico").delete().eq("id", id);
   if (error) throw new Error(error.message);
+  // Por último: se algo acima falhar, a OS continua com as fotos
+  await removerFotosStorage(supabase, fotos);
 
   revalidatePath("/ordens");
   revalidatePath("/financeiro");

@@ -5,7 +5,7 @@ import { requirePermissao } from "@/lib/auth-guard";
 import { PageHeader, StatusBadge } from "@/components/ui";
 import { ConfirmButton } from "@/components/confirm-button";
 import { formatCurrency, formatDate, formatNumeroOS, STATUS_AGENDAMENTO_LABEL } from "@/lib/format";
-import { filtrarAgendamentosOrfaos, filtrarLancamentosOrfaos } from "@/lib/orfaos";
+import { listarOrfaos } from "@/lib/orfaos";
 import { listarOsInconsistentes } from "@/lib/reparar-os";
 import {
   excluirAgendamentoOrfao,
@@ -21,23 +21,10 @@ export default async function ManutencaoPage() {
   await requirePermissao("ordens_excluir");
   const supabase = await createClient();
 
-  const [{ data: osLista }, { data: agendamentos }, { data: lancamentos }, osInconsistentes] =
-    await Promise.all([
-    supabase.from("ordens_servico").select("id"),
-    supabase
-      .from("agendamentos")
-      .select("id, titulo, data, status, tecnico, os_id")
-      .order("data", { ascending: false }),
-    supabase
-      .from("lancamentos_financeiros")
-      .select("id, descricao, tipo, valor, status, data_competencia, os_id")
-      .order("data_competencia", { ascending: false }),
+  const [{ agendamentos: agOrfaos, lancamentos: lancOrfaos }, osInconsistentes] = await Promise.all([
+    listarOrfaos(supabase),
     listarOsInconsistentes(supabase),
   ]);
-
-  const osIds = new Set((osLista || []).map((o) => o.id));
-  const agOrfaos = filtrarAgendamentosOrfaos(agendamentos || [], osIds);
-  const lancOrfaos = filtrarLancamentosOrfaos(lancamentos || [], osIds);
   const total = agOrfaos.length + lancOrfaos.length;
 
   return (
@@ -163,7 +150,7 @@ export default async function ManutencaoPage() {
                     {a.tecnico && ` • ${a.tecnico}`}
                   </p>
                   <p className="text-xs text-amber-700">
-                    {a.motivo === "os_inexistente" ? "OS vinculada não existe mais" : "Visita sem OS (órfã)"}
+                    Visita de OS excluída
                   </p>
                 </div>
                 <ConfirmButton
@@ -203,7 +190,7 @@ export default async function ManutencaoPage() {
                     {formatDate(l.data_competencia)} • {l.tipo} • {l.status} • {formatCurrency(l.valor)}
                   </p>
                   <p className="text-xs text-amber-700">
-                    {l.motivo === "os_inexistente" ? "OS vinculada não existe mais" : "Lançamento de OS excluída"}
+                    Lançamento de OS excluída
                   </p>
                 </div>
                 <ConfirmButton

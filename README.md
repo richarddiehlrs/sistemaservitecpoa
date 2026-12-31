@@ -180,7 +180,7 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 ### PWA e tempo real
 - As telas se atualizam sozinhas quando OS, etapas, pagamentos, lançamentos ou agenda mudam.
 - Instalável no celular, com guia para adicionar à Tela de Início no iPhone.
-- Cache network-first para uso em campo.
+- Cache network-first para uso em campo; ao sair, as telas e a agenda guardadas no aparelho são apagadas (despesas ainda não enviadas ficam).
 - Notificações push (Web Push + VAPID) para todos os perfis.
 
 ---
@@ -263,6 +263,7 @@ npm install
 | 43 | `0043_reagendamento.sql` | Reagendamento de visita |
 | 44 | `0044_tecnico_edita_cliente.sql` | Técnico edita os clientes das OS dele |
 | 45 | `0045_seguranca_acessos.sql` | Fecha acessos sem login e corta o acesso de usuário desativado |
+| 46 | `0046_portal_sem_observacao_interna.sql` | Link do cliente sem as observações internas do histórico |
 | 50 | `0050_nota_fiscal.sql` | Nota fiscal de serviço (NFS-e): dados fiscais, certificado e notas |
 
    > **Banco já em uso:** faça um backup antes da `0037`. Ela alinha pagamentos antigos ao livro, remove visitas duplicadas e registra os ajustes em `financeiro_migracao_0037_log`.

@@ -24,6 +24,7 @@ import { Target,
   Bell,
   FileText,
 } from "lucide-react";
+import { limparAgendaOffline } from "@/components/use-agenda-offline";
 import { cn } from "@/lib/utils";
 import { temPermissao, PAPEL_LABEL, type Papel, type Permissao } from "@/lib/permissoes";
 
@@ -180,7 +181,7 @@ export function Sidebar({
             </div>
           </div>
         )}
-        <form action="/auth/signout" method="post">
+        <form action="/auth/signout" method="post" onSubmit={limparAgendaOffline}>
           <button
             type="submit"
             title="Sair"

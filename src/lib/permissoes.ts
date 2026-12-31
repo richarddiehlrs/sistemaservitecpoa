@@ -46,6 +46,10 @@ const MATRIZ: Record<Papel, Permissao[]> = {
   ],
 };
 
+export function ehPapel(valor: string): valor is Papel {
+  return Object.prototype.hasOwnProperty.call(MATRIZ, valor);
+}
+
 /** Papéis que podem ser responsáveis por uma visita: o dono também atende em campo. */
 export const PAPEIS_ATENDEM_CAMPO: Papel[] = ["admin", "tecnico"];
 
