@@ -21,6 +21,7 @@ import { Target,
   LayoutGrid,
   QrCode,
   Bell,
+  FileText,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { temPermissao, PAPEL_LABEL, type Papel, type Permissao } from "@/lib/permissoes";
@@ -68,6 +69,7 @@ const GRUPOS: { titulo: string; itens: NavItem[] }[] = [
       { href: "/manutencao", label: "Manutenção", icon: Trash2, perm: "ordens_excluir" },
       { href: "/usuarios", label: "Usuários", icon: UserCog, perm: "usuarios" },
       { href: "/configuracoes", label: "Configurações", icon: Settings, perm: "configuracoes" },
+      { href: "/configuracoes/nota-fiscal", label: "Nota fiscal", icon: FileText, perm: "configuracoes" },
     ],
   },
 ];
