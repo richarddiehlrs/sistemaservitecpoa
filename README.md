@@ -281,7 +281,7 @@ cp .env.example .env.local
 | `VAPID_PRIVATE_KEY` | Push | Chave privada Web Push |
 | `VAPID_SUBJECT` | Push | `mailto:seu@email.com` |
 | `SUPABASE_SERVICE_ROLE_KEY` | Sim* | Notificações, push e ações server-side |
-| `NFSE_CHAVE` | Nota fiscal | Criptografa o certificado A1 (32 caracteres ou mais) |
+| `NFSE_CHAVE` | Nota fiscal | Opcional: criptografa o certificado A1 (32 caracteres ou mais). Sem ela, usa uma chave derivada de `VAPID_PRIVATE_KEY` |
 | `CRON_SECRET` | E-mail | Protege cron de resumo diário |
 | `RESEND_API_KEY` | E-mail | Envio de e-mail resumo (opcional) |
 | `EMAIL_FROM` | E-mail | Remetente (ex.: `ServitecPoa <noreply@empresa.com>`) |

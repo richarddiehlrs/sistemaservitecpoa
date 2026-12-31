@@ -6,7 +6,7 @@ import forge from "node-forge";
 import { SignedXml } from "xml-crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { NfseConfig } from "@/types/database";
-import { abrirCertificado, assinarXml, cifrarCertificado, conferirCertificado, decifrarCertificado, type CertificadoA1 } from "./certificado";
+import { abrirCertificado, chaveCriptografiaOk, assinarXml, cifrarCertificado, conferirCertificado, decifrarCertificado, type CertificadoA1 } from "./certificado";
 import { ClienteSefin, enderecoSefin } from "./cliente";
 import { idDps, montarCancelamento, montarDps, pendenciasFiscais } from "./dps";
 import { descricaoSugerida, valorServicosOs } from "./valor";
@@ -120,9 +120,25 @@ describe("certificado", () => {
     expect(Buffer.from(cifrado, "base64").toString("latin1")).not.toContain("segredo");
     expect(decifrarCertificado(cifrado).pfx.equals(arquivo.pfx)).toBe(true);
     process.env.NFSE_CHAVE = "b".repeat(64);
-    expect(() => decifrarCertificado(cifrado)).toThrow(/NFSE_CHAVE/);
+    expect(() => decifrarCertificado(cifrado)).toThrow(/Envie o certificado de novo/);
     delete process.env.NFSE_CHAVE;
     expect(() => cifrarCertificado(arquivo.pfx, "x")).toThrow(/NFSE_CHAVE/);
+  });
+  it("sem NFSE_CHAVE, usa a chave do Web Push; NFSE_CHAVE tem preferência", () => {
+    delete process.env.NFSE_CHAVE;
+    process.env.VAPID_PRIVATE_KEY = "curta";
+    expect(chaveCriptografiaOk()).toBe(false);
+    process.env.VAPID_PRIVATE_KEY = "v".repeat(43);
+    expect(chaveCriptografiaOk()).toBe(true);
+    const cifrado = cifrarCertificado(arquivo.pfx, "segredo");
+    expect(decifrarCertificado(cifrado).senha).toBe("segredo");
+    process.env.VAPID_PRIVATE_KEY = "w".repeat(43);
+    expect(() => decifrarCertificado(cifrado)).toThrow(/Envie o certificado de novo/);
+    process.env.VAPID_PRIVATE_KEY = "v".repeat(43);
+    process.env.NFSE_CHAVE = "a".repeat(64);
+    expect(() => decifrarCertificado(cifrado)).toThrow(/Envie o certificado de novo/);
+    delete process.env.NFSE_CHAVE;
+    delete process.env.VAPID_PRIVATE_KEY;
   });
   it("assina de um jeito que confere, e a assinatura quebra se o valor mudar", () => {
     const xml = assinarXml(montarDps(base).xml, "infDPS", cert);

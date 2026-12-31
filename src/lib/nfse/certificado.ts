@@ -1,5 +1,5 @@
 // Certificado A1: abrir, conferir, guardar criptografado e assinar. Só no servidor.
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, randomBytes, hkdfSync } from "node:crypto";
 import forge from "node-forge";
 import { SignedXml } from "xml-crypto";
 
@@ -55,18 +55,32 @@ export function conferirCertificado(cert: CertificadoA1, cnpjEmpresa: string, ag
 
 const AAD = Buffer.from("nfse-certificado-v1");
 
-export function chaveCriptografiaOk(): boolean {
-  return (process.env.NFSE_CHAVE ?? "").trim().length >= 32;
+/**
+ * Chave que cifra o certificado. NFSE_CHAVE tem preferência; sem ela, deriva da chave
+ * privada do Web Push, que é aleatória e só existe na Vercel (quem lê o banco não a tem).
+ * Não usar SUPABASE_SERVICE_ROLE_KEY aqui: ela dá acesso ao mesmo banco onde o certificado está.
+ */
+function chave(): Buffer | null {
+  const propria = (process.env.NFSE_CHAVE ?? "").trim();
+  if (propria.length >= 32) return createHash("sha256").update(propria).digest();
+  const push = (process.env.VAPID_PRIVATE_KEY ?? "").trim();
+  if (push.length >= 40) return Buffer.from(hkdfSync("sha256", push, "", "servitecpoa/nfse-certificado/v1", 32));
+  return null;
 }
 
-function chave(): Buffer {
-  if (!chaveCriptografiaOk()) throw new Error("Falta a chave NFSE_CHAVE na Vercel.");
-  return createHash("sha256").update(process.env.NFSE_CHAVE!.trim()).digest();
+function exigirChave(): Buffer {
+  const k = chave();
+  if (!k) throw new Error("Falta a chave NFSE_CHAVE na Vercel.");
+  return k;
+}
+
+export function chaveCriptografiaOk(): boolean {
+  return chave() !== null;
 }
 
 export function cifrarCertificado(pfx: Buffer, senha: string): string {
   const iv = randomBytes(12);
-  const c = createCipheriv("aes-256-gcm", chave(), iv);
+  const c = createCipheriv("aes-256-gcm", exigirChave(), iv);
   c.setAAD(AAD);
   const texto = JSON.stringify({ pfx: pfx.toString("base64"), senha });
   const corpo = Buffer.concat([c.update(texto, "utf8"), c.final()]);
@@ -75,14 +89,14 @@ export function cifrarCertificado(pfx: Buffer, senha: string): string {
 
 export function decifrarCertificado(cifrado: string): { pfx: Buffer; senha: string } {
   const b = Buffer.from(cifrado, "base64");
-  const d = createDecipheriv("aes-256-gcm", chave(), b.subarray(0, 12), { authTagLength: 16 });
+  const d = createDecipheriv("aes-256-gcm", exigirChave(), b.subarray(0, 12), { authTagLength: 16 });
   d.setAAD(AAD);
   d.setAuthTag(b.subarray(12, 28));
   try {
     const { pfx, senha } = JSON.parse(Buffer.concat([d.update(b.subarray(28)), d.final()]).toString("utf8"));
     return { pfx: Buffer.from(pfx, "base64"), senha };
   } catch {
-    throw new Error("Não consegui ler o certificado guardado. A chave NFSE_CHAVE mudou? Envie o certificado de novo.");
+    throw new Error("Não consegui ler o certificado guardado. A chave de proteção mudou na Vercel. Envie o certificado de novo.");
   }
 }
 
