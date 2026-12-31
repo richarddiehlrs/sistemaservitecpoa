@@ -218,6 +218,15 @@ describe("valor da nota", () => {
     expect(valorServicosOs(os, itens)).toEqual({ total: 500, pecas: 200, sugerido: 300 });
     expect(descricaoSugerida(os, itens)).toBe("Troca de bomba (OS 00037)");
   });
+  it("sem peça, a nota é o valor cheio do serviço", () => {
+    expect(valorServicosOs(os, [{ tipo: "servico", descricao: "Conserto", subtotal: 500 }]).sugerido).toBe(500);
+  });
+  it("descreve primeiro o serviço executado escrito na OS", () => {
+    expect(descricaoSugerida({ ...os, servico_executado: " Troca da bomba e limpeza " }, itens)).toBe(
+      "Troca da bomba e limpeza (OS 00037)"
+    );
+    expect(descricaoSugerida({ ...os, servico_executado: "x".repeat(3000) }, itens)).toMatch(/^x{1980} \(OS 00037\)$/);
+  });
   it("só avaliação: sugere a visita, mesmo com orçamento lançado e não aprovado", () => {
     expect(valorServicosOs({ ...os, aprovado: false }, itens).sugerido).toBe(100);
     expect(valorServicosOs({ ...os, aprovado: false, valor_itens: 0 }, [])).toEqual({ total: 100, pecas: 0, sugerido: 100 });

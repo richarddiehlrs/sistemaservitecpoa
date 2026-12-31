@@ -41,6 +41,8 @@ export function valorServicosOs(
 export function descricaoSugerida(os: Os, itens: Item[]): string {
   const servicos = itens.filter((i) => i.tipo !== "peca").map((i) => i.descricao.trim()).filter(Boolean);
   const soVisita = !os.aprovado && Number(os.valor_visita) > 0;
-  const texto = servicos.length && !soVisita ? servicos.join("; ") : (!soVisita && os.servico_executado?.trim()) || "Visita técnica e avaliação de eletrodoméstico";
-  return `${texto} (OS ${String(os.numero).padStart(5, "0")})`.slice(0, 2000);
+  // O campo "Serviço executado" da OS manda; sem ele, valem os serviços do orçamento.
+  const feito = os.servico_executado?.trim() || servicos.join("; ");
+  const texto = (!soVisita && feito) || "Visita técnica e avaliação de eletrodoméstico";
+  return `${texto.slice(0, 1980)} (OS ${String(os.numero).padStart(5, "0")})`;
 }
