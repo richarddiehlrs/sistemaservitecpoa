@@ -1,5 +1,6 @@
 "use client";
 
+import { aoEnviar } from "@/lib/ao-enviar";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -196,7 +197,7 @@ export function OrdemForm({
   const lucro = totalGeral - custoItens;
 
   // Busca de clientes (debounce simples)
-  const debounceRef = useRef<ReturnType<typeof setTimeout>>();
+  const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
     if (modoCliente !== "existente" || cliente) return;
     if (!busca.trim()) {
@@ -372,7 +373,7 @@ export function OrdemForm({
         const err = e as { digest?: string; message?: string };
         if (
           typeof err?.digest === "string" &&
-          (err.digest.startsWith("NEXT_REDIRECT") || err.digest.startsWith("NEXT_NOT_FOUND"))
+          (err.digest.startsWith("NEXT_REDIRECT") || err.digest.startsWith("NEXT_HTTP_ERROR_FALLBACK"))
         ) {
           throw e;
         }
@@ -382,7 +383,7 @@ export function OrdemForm({
   }
 
   return (
-    <form action={handleSubmit} className="space-y-6">
+    <form onSubmit={aoEnviar(handleSubmit)} className="space-y-6">
       <input type="hidden" name="tipo_atendimento" value={tipoAtendimento} />
 
       {/* ====================== TIPO DE ATENDIMENTO ====================== */}

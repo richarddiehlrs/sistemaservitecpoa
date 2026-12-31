@@ -8,7 +8,7 @@ export type ActionResult<T = void> =
   | { ok: true; data?: T }
   | { ok: false; error: string };
 
-const NEXT_CONTROL_PREFIXES = ["NEXT_REDIRECT", "NEXT_NOT_FOUND"];
+const NEXT_CONTROL_PREFIXES = ["NEXT_REDIRECT", "NEXT_HTTP_ERROR_FALLBACK"];
 
 /** redirect()/notFound() funcionam lançando erros de controle — não capturar. */
 export function isNextControlFlow(err: unknown): boolean {

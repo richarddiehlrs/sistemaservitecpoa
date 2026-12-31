@@ -49,7 +49,7 @@ flowchart TB
   Notif --> RT
 ```
 
-**Stack:** Next.js 14 (App Router) · TypeScript · Tailwind · Supabase · PWA com Web Push.
+**Stack:** Next.js 16 (App Router) · TypeScript · Tailwind · Supabase · PWA com Web Push.
 
 ---
 
@@ -61,7 +61,7 @@ flowchart TB
 | **atendente** | Operação + financeiro + relatórios + despesas de campo | `/inicio` |
 | **tecnico** | Campo, OS próprias, despesas | `/inicio` |
 
-A matriz de permissões está em `src/lib/permissoes.ts`. O middleware (`src/middleware.ts`) redireciona rotas conforme o papel.
+A matriz de permissões está em `src/lib/permissoes.ts`. O proxy (`src/proxy.ts`) redireciona rotas conforme o papel.
 
 **Regras importantes:**
 - Financeiro (lançar, pagar, editar) exige permissão `financeiro` (admin e atendente).

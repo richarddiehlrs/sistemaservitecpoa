@@ -1,6 +1,7 @@
 "use client";
 
-import { useFormState, useFormStatus } from "react-dom";
+import { useActionState } from "react";
+import { useFormStatus } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { login } from "./actions";
 
@@ -16,7 +17,7 @@ function SubmitButton() {
 export function LoginForm() {
   const searchParams = useSearchParams();
   const redirectTo = searchParams.get("redirect") || "/dashboard";
-  const [state, formAction] = useFormState(login, null as { error?: string } | null);
+  const [state, formAction] = useActionState(login, null as { error?: string; email?: string } | null);
 
   return (
     <form action={formAction} className="space-y-4">
@@ -31,6 +32,7 @@ export function LoginForm() {
           name="email"
           type="email"
           autoComplete="email"
+          defaultValue={state?.email}
           required
           className="input"
           placeholder="voce@servitecpoa.com.br"

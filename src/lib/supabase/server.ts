@@ -25,7 +25,7 @@ export async function createClient() {
             );
           } catch {
             // Chamado a partir de um Server Component - pode ser ignorado
-            // quando há middleware atualizando a sessão.
+            // quando o proxy (src/proxy.ts) atualiza a sessão.
           }
         },
       },

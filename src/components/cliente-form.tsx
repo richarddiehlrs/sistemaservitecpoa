@@ -1,5 +1,6 @@
 "use client";
 
+import { aoEnviar } from "@/lib/ao-enviar";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Search } from "lucide-react";
@@ -66,7 +67,7 @@ export function ClienteForm({ cliente, action }: Props) {
   }
 
   return (
-    <form action={handleSubmit} className="space-y-6">
+    <form onSubmit={aoEnviar(handleSubmit)} className="space-y-6">
       {/* Dados principais */}
       <div className="card p-5">
         <h3 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-500">

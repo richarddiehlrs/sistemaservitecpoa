@@ -20,7 +20,7 @@ export function CompartilharGps({
   const [ativo, setAtivo] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [ultima, setUltima] = useState<string | null>(null);
-  const timer = useRef<ReturnType<typeof setInterval>>();
+  const timer = useRef<ReturnType<typeof setInterval>>(undefined);
   const toast = useToast();
 
   async function enviar() {

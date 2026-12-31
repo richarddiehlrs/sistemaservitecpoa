@@ -1,5 +1,6 @@
 "use client";
 
+import { aoEnviar } from "@/lib/ao-enviar";
 import { MODELO_STATUS_ANTIGO } from "@/lib/mensagens-cliente";
 
 import { useState } from "react";
@@ -51,7 +52,7 @@ export function ConfigForm({
   }
 
   return (
-    <form action={handle} className="space-y-6">
+    <form onSubmit={aoEnviar(handle)} className="space-y-6">
       <div className="card p-5">
         <h3 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-500">
           Identidade

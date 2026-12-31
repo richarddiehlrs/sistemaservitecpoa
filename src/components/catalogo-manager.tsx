@@ -1,5 +1,6 @@
 "use client";
 
+import { aoEnviar } from "@/lib/ao-enviar";
 import { useState } from "react";
 import { Loader2, Plus, Pencil, Trash2, X } from "lucide-react";
 import type { ServicoCatalogo } from "@/types/database";
@@ -97,7 +98,7 @@ export function CatalogoManager({ servicos, podeEditar, salvar, excluir }: Props
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <form action={handle} className="space-y-4">
+            <form onSubmit={aoEnviar(handle)} className="space-y-4">
               {editando && <input type="hidden" name="id" value={editando.id} />}
               <div>
                 <label className="label">Descrição *</label>

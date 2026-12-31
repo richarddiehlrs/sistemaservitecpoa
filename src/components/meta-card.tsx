@@ -1,5 +1,6 @@
 "use client";
 
+import { aoEnviar } from "@/lib/ao-enviar";
 import { useState } from "react";
 import { Target, Pencil, Loader2, Check } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
@@ -47,7 +48,7 @@ export function MetaCard({
       </div>
 
       {editando ? (
-        <form action={handle} className="flex items-center gap-2">
+        <form onSubmit={aoEnviar(handle)} className="flex items-center gap-2">
           <input type="hidden" name="ano" value={ano} />
           <input type="hidden" name="mes" value={mes} />
           <input

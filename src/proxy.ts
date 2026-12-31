@@ -32,7 +32,7 @@ const APP_PREFIXES = [
   "/manutencao",
 ];
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   return await updateSession(request, {
     publicPaths: PUBLIC_PATHS,
     guardAppRoutes: (pathname, papel) => {
