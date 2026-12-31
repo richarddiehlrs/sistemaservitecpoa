@@ -6,7 +6,7 @@ import { OrdemForm } from "@/components/ordem-form";
 import { createClient } from "@/lib/supabase/server";
 import { requirePermissao } from "@/lib/auth-guard";
 import { osAtribuidaAoProfile } from "@/lib/os-acesso";
-import { nomeTecnico } from "@/lib/permissoes";
+import { PAPEIS_ATENDEM_CAMPO, nomeTecnico } from "@/lib/permissoes";
 import { mapTecnicos } from "@/lib/tecnicos";
 import { carregarEquipamentosOs } from "@/lib/os-equipamentos";
 import { atualizarOrdem } from "../../actions";
@@ -43,7 +43,7 @@ export default async function EditarOrdemPage({
     redirect(`/ordens/${id}`);
   }
 
-  const [{ data: itens }, { data: equipamentos }, { data: catalogo }, { data: perfisTecnicos }, equipamentosOs] =
+  const [{ data: itens }, { data: equipamentos }, { data: catalogo }, { data: perfisTecnicos }, equipamentosOs, { count: visitasRealizadas }] =
     await Promise.all([
     supabase.from("os_itens").select("*").eq("os_id", id).order("created_at"),
     supabase
@@ -52,8 +52,13 @@ export default async function EditarOrdemPage({
       .eq("cliente_id", os.cliente_id)
       .order("created_at", { ascending: false }),
     supabase.from("servicos_catalogo").select("*").eq("ativo", true).order("descricao"),
-    supabase.from("profiles").select("*").eq("papel", "tecnico").eq("ativo", true).order("nome"),
+    supabase.from("profiles").select("*").in("papel", PAPEIS_ATENDEM_CAMPO).eq("ativo", true).order("nome"),
     carregarEquipamentosOs(supabase, id),
+    supabase
+      .from("agendamentos")
+      .select("id", { count: "exact", head: true })
+      .eq("os_id", id)
+      .eq("status", "realizado"),
   ]);
   const tecnicos = mapTecnicos(perfisTecnicos || []);
 
@@ -72,6 +77,7 @@ export default async function EditarOrdemPage({
         itensIniciais={itens || []}
         catalogo={catalogo || []}
         modoEdicao
+        visitaJaRealizada={(visitasRealizadas ?? 0) > 0}
         tecnicoPadrao={ehTecnico ? nomeTecnico(profile) : undefined}
         tecnicoIdPadrao={ehTecnico ? profile.id : undefined}
         tecnicoFixo={ehTecnico}

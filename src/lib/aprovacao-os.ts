@@ -7,6 +7,7 @@ import {
   podeAprovarOrcamentoPortal,
   STATUS_PORTAL_PODE_APROVAR,
 } from "@/lib/portal-aprovacao";
+import { OBS_CHECKOUT_SERVICO } from "@/lib/transicao-status";
 import type { Database, StatusOS, UpdateDe } from "@/types/database";
 
 type Db = SupabaseClient<Database>;
@@ -47,6 +48,48 @@ export function calcValorAprovadoOs(os: {
     Number(os.desconto),
     Number(os.acrescimo)
   );
+}
+
+/**
+ * O serviço já foi feito e só faltava a aprovação: conclui a OS e lança a receita.
+ * Devolve true se concluiu. Erros não desfazem a aprovação.
+ */
+export async function concluirServicoJaExecutado(
+  supabase: Db,
+  osId: string,
+  opts?: { portal?: boolean }
+): Promise<boolean> {
+  try {
+    const [{ data: os }, { data: historico }] = await Promise.all([
+      supabase.from("ordens_servico").select("status, aprovado").eq("id", osId).maybeSingle(),
+      supabase
+        .from("os_status_historico")
+        .select("observacao")
+        .eq("os_id", osId)
+        .order("created_at", { ascending: false })
+        .limit(5),
+    ]);
+    if (!os?.aprovado || os.status !== "aprovada") return false;
+    const anterior = (historico || []).find((h) => !h.observacao?.startsWith("Orçamento aprovado"));
+    if (!anterior?.observacao?.startsWith(OBS_CHECKOUT_SERVICO)) return false;
+
+    // No portal não há usuário logado: a função do banco recusaria, então a receita é criada aqui.
+    if (opts?.portal && !(await criarReceitaPendenteOs(supabase, osId))) return false;
+
+    const { transicionarStatusOs } = await import("@/lib/transicao-os");
+    await transicionarStatusOs(supabase, {
+      osId,
+      status: "concluida",
+      observacao: "Serviço já executado na visita — concluído com a aprovação do cliente",
+      origem: "aprovacao",
+      sistema: true,
+      skipFinanceiro: opts?.portal,
+    });
+    return true;
+  } catch (err) {
+    console.error("[aprovacao-os] Aprovada, mas não foi possível concluir:", err);
+    return false;
+  }
 }
 
 /** Aprovação: OS + histórico + agenda + notificações (financeiro na conclusão do serviço). */
@@ -161,7 +204,23 @@ export async function executarAprovacaoOs(
     tecnicoId: os.tecnico_id,
   });
 
+  await concluirServicoJaExecutado(supabase, os.id);
+
   return { ok: true };
+}
+
+/** O total novo é diferente do valor que o cliente aprovou? */
+export function orcamentoAprovadoMudou(
+  antes: Parameters<typeof calcValorAprovadoOs>[0] & {
+    aprovado: boolean;
+    valor_aprovado: number | null;
+  },
+  totalNovo: number
+): boolean {
+  if (!antes.aprovado) return false;
+  const referencia =
+    antes.valor_aprovado != null ? Number(antes.valor_aprovado) : calcValorAprovadoOs(antes);
+  return Math.abs(totalNovo - referencia) >= 0.01;
 }
 
 /** Zera aprovação quando o orçamento muda após aprovação. */
@@ -180,14 +239,7 @@ export async function requererReaprovacaoSeValoresMudaram(
   },
   totalNovo: number
 ): Promise<boolean> {
-  if (!antes.aprovado) return false;
-
-  const referencia =
-    antes.valor_aprovado != null
-      ? Number(antes.valor_aprovado)
-      : calcValorAprovadoOs(antes);
-
-  if (Math.abs(totalNovo - referencia) < 0.01) return false;
+  if (!orcamentoAprovadoMudou(antes, totalNovo)) return false;
 
   try {
     await cancelarReceitaPendenteOs(supabase, osId);

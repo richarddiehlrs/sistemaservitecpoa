@@ -242,25 +242,6 @@ export async function notificarClienteAusente(opts: {
   });
 }
 
-export async function notificarDespesaCampo(opts: {
-  lancamentoId?: string;
-  valor: number;
-  descricao: string;
-  tecnicoNome: string;
-}) {
-  const { formatCurrency } = await import("@/lib/format");
-
-  await notificarAdminsAtendentes({
-    tipo: "despesa_campo",
-    titulo: "Despesa de campo pendente",
-    mensagem: `${opts.tecnicoNome}: ${opts.descricao} — ${formatCurrency(opts.valor)}`,
-    url: "/financeiro?origem=campo",
-    prioridade: "normal",
-    ref_tipo: "lancamento",
-    ref_id: opts.lancamentoId,
-  });
-}
-
 export async function notificarReaprovacaoOrcamento(opts: {
   osId: string;
   numero: number;
@@ -301,8 +282,13 @@ export async function notificarMudancaStatusOs(opts: {
 
   await notificarAdminsAtendentes(payload);
 
+  // Dono que atende em campo já recebeu acima, como admin
   if (opts.tecnicoId) {
-    await criarNotificacaoUsuario(opts.tecnicoId, payload);
+    const supabase = supabaseAdmin();
+    const { data: tec } = supabase
+      ? await supabase.from("profiles").select("papel").eq("id", opts.tecnicoId).maybeSingle()
+      : { data: null };
+    if (tec?.papel === "tecnico") await criarNotificacaoUsuario(opts.tecnicoId, payload);
   }
 }
 

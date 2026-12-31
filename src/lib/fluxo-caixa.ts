@@ -122,9 +122,9 @@ export type MovimentoCaixa = {
   lancamentoId: string | null;
 };
 
-export type DiaExtrato = {
+export type DiaExtrato<M extends MovimentoCaixa = MovimentoCaixa> = {
   data: string;
-  movimentos: (MovimentoCaixa & { liquido: number })[];
+  movimentos: (M & { liquido: number })[];
   entradas: number;
   saidas: number;
   /** Saldo ao fim do dia (se o saldo inicial for conhecido) ou acumulado do mês. */
@@ -142,12 +142,12 @@ export function efeitoNoCaixa(m: Pick<MovimentoCaixa, "tipo" | "valor" | "taxa">
  * Agrupa por dia (mais recente primeiro na exibição, mas o saldo é calculado em ordem).
  * `saldoInicial` null = mostra o acumulado do mês a partir de zero.
  */
-export function extratoMes(
-  movimentos: MovimentoCaixa[],
+export function extratoMes<M extends MovimentoCaixa>(
+  movimentos: M[],
   saldoInicial: number | null
-): { dias: DiaExtrato[]; entradas: number; saidas: number; taxas: number; resultado: number; saldoFinal: number } {
+): { dias: DiaExtrato<M>[]; entradas: number; saidas: number; taxas: number; resultado: number; saldoFinal: number } {
   const ordenados = [...movimentos].sort((a, b) => a.data.localeCompare(b.data) || a.id.localeCompare(b.id));
-  const porDia = new Map<string, DiaExtrato>();
+  const porDia = new Map<string, DiaExtrato<M>>();
   let saldo = saldoInicial ?? 0;
   let entradas = 0;
   let saidas = 0;

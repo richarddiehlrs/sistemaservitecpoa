@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { carregarEnderecoPortal } from "@/lib/portal-endereco";
 import { PrintButton } from "@/components/print-button";
+import { carregarPagamentoPortal } from "@/lib/portal-pagamento";
 import { OsViaPrint, type OsViaPrintData } from "@/components/os-via-print";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +15,10 @@ export default async function ImprimirPortalOsPage({
   const { token } = await params;
   const supabase = await createClient();
 
-  const { data, error } = await supabase.rpc("os_publica", { p_token: token });
+  const [{ data, error }, enderecoCompleto] = await Promise.all([
+    supabase.rpc("os_publica", { p_token: token }),
+    carregarEnderecoPortal(token),
+  ]);
   const os = data as Record<string, unknown> | null;
 
   if (error || !os || !os.numero) notFound();
@@ -34,6 +39,14 @@ export default async function ImprimirPortalOsPage({
   }[];
 
   const equips = (os.equipamentos || []) as OsViaPrintData["equips"];
+  const pagamento = await carregarPagamentoPortal(token, {
+    status: String(os.status),
+    valor_itens: Number(os.valor_itens),
+    valor_visita: Number(os.valor_visita),
+    abater_visita: Boolean(os.abater_visita),
+    desconto: Number(os.desconto),
+    acrescimo: Number(os.acrescimo),
+  });
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "");
   const publicUrl = siteUrl ? `${siteUrl}/os/${token}` : "";
 
@@ -67,7 +80,7 @@ export default async function ImprimirPortalOsPage({
             observacao_cliente_ausente: os.observacao_cliente_ausente as string | null,
             cliente_ausente_registrado_at: os.cliente_ausente_registrado_at as string | null,
           }}
-          cliente={os.cliente as OsViaPrintData["cliente"]}
+          cliente={{ ...(os.cliente as OsViaPrintData["cliente"]), ...enderecoCompleto }}
           clienteNome={os.cliente_nome as string}
           equip={os.equipamento_detalhe as OsViaPrintData["equip"]}
           equips={equips}
@@ -90,6 +103,7 @@ export default async function ImprimirPortalOsPage({
           via="Via do Cliente"
           layout="pagina-inteira"
           showGoogleQr
+          pagamento={pagamento}
         />
       </div>
     </>

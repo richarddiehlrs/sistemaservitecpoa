@@ -1,3 +1,4 @@
+import { perfilAtendeCampo } from "@/lib/campo-perfil";
 import Link from "next/link";
 import { ArrowLeft, CalendarClock, ChevronRight, MapPin } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
@@ -57,7 +58,7 @@ export default async function MinhasOsPage({ searchParams }: { searchParams: Pro
     .gte("data_conclusao", d30)
     .order("data_conclusao", { ascending: false })
     .limit(50);
-  if (profile.papel === "tecnico") {
+  if (await perfilAtendeCampo(supabase, profile)) {
     const nome = nomeTecnico(profile);
     abertasQ = abertasQ.or(`tecnico_id.eq.${profile.id},tecnico.ilike.%${nome}%`);
     concluidasQ = concluidasQ.or(`tecnico_id.eq.${profile.id},tecnico.ilike.%${nome}%`);

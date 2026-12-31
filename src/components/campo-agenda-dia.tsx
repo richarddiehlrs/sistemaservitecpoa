@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { MapPin, WifiOff } from "lucide-react";
 import { CheckinButtons } from "@/components/checkin-buttons";
@@ -11,47 +10,9 @@ import {
   formatHora,
   TIPO_AGENDAMENTO_LABEL,
 } from "@/lib/format";
-import type { OsResumoCheckout } from "@/lib/os-valores";
+import { useAgendaOffline } from "@/components/use-agenda-offline";
+import type { VisitaCampoDia } from "@/lib/visitas-dia";
 import type { ActionResult } from "@/lib/action-result";
-
-export type VisitaCampoDia = {
-  id: string;
-  status: string;
-  tipo: string;
-  titulo: string;
-  hora_inicio: string | null;
-  hora_fim: string | null;
-  turno: string | null;
-  endereco: string | null;
-  os_id: string | null;
-  checkin_lat: number | null;
-  checkin_lng: number | null;
-  checkin_at: string | null;
-  checkout_at: string | null;
-  clienteNome: string | null;
-  clienteTelefone: string | null;
-  osNumero: number | null;
-  osResumo: OsResumoCheckout | null;
-};
-
-type CacheAgenda = {
-  savedAt: string;
-  visitas: VisitaCampoDia[];
-};
-
-function cacheKey(userId: string, hoje: string) {
-  return `servitec-campo-agenda-${userId}-${hoje}`;
-}
-
-function lerCache(userId: string, hoje: string): CacheAgenda | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = localStorage.getItem(cacheKey(userId, hoje));
-    return raw ? (JSON.parse(raw) as CacheAgenda) : null;
-  } catch {
-    return null;
-  }
-}
 
 export function CampoAgendaDia({
   visitas,
@@ -82,37 +43,7 @@ export function CampoAgendaDia({
   empresaTelefone?: string | null;
   percentualSinalPadrao?: number;
 }) {
-  const [online, setOnline] = useState(true);
-  const [cache, setCache] = useState<CacheAgenda | null>(null);
-
-  useEffect(() => {
-    setOnline(typeof navigator !== "undefined" ? navigator.onLine : true);
-    setCache(lerCache(userId, hoje));
-
-    const onOnline = () => setOnline(true);
-    const onOffline = () => {
-      setOnline(false);
-      setCache(lerCache(userId, hoje));
-    };
-    window.addEventListener("online", onOnline);
-    window.addEventListener("offline", onOffline);
-    return () => {
-      window.removeEventListener("online", onOnline);
-      window.removeEventListener("offline", onOffline);
-    };
-  }, [userId, hoje]);
-
-  useEffect(() => {
-    if (!visitas.length) return;
-    const payload: CacheAgenda = { savedAt: new Date().toISOString(), visitas };
-    localStorage.setItem(cacheKey(userId, hoje), JSON.stringify(payload));
-    setCache(payload);
-  }, [visitas, userId, hoje]);
-
-  const exibir = useMemo(() => {
-    if (online) return visitas;
-    return cache?.visitas?.length ? cache.visitas : visitas;
-  }, [online, visitas, cache]);
+  const { online, salvoEm, exibir } = useAgendaOffline(visitas, hoje, userId);
 
   const offlineSemCache = !online && exibir.length === 0;
 
@@ -133,10 +64,10 @@ export function CampoAgendaDia({
             >
               Ver semana
             </Link>
-          ) : cache?.savedAt ? (
+          ) : salvoEm ? (
             <span className="text-xs text-slate-400">
               Salvo{" "}
-              {new Date(cache.savedAt).toLocaleTimeString("pt-BR", {
+              {new Date(salvoEm).toLocaleTimeString("pt-BR", {
                 hour: "2-digit",
                 minute: "2-digit",
               })}
@@ -224,7 +155,7 @@ export function CampoAgendaDia({
                   )}
                   <CampoVisitaAcoes
                     telefone={a.clienteTelefone}
-                    endereco={a.endereco}
+                    endereco={a.enderecoRota ?? a.endereco}
                     checkinLat={a.checkin_lat}
                     checkinLng={a.checkin_lng}
                     clienteNome={a.clienteNome}

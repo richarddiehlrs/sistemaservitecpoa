@@ -14,7 +14,7 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 
 ### Clientes e equipamentos
 - Cadastro com busca de endereço por CEP (ViaCEP).
-- **Editar** clientes (lista e detalhe); **excluir** só o administrador.
+- **Editar** clientes pela lista, pelo cadastro ou pelo botão **Editar cliente** na OS. O técnico edita só os clientes das OS dele. **Excluir** é só do administrador.
 - Histórico de ordens de serviço e equipamentos por cliente.
 - Múltiplos equipamentos vinculados (tipo, marca, modelo, série, voltagem).
 
@@ -35,7 +35,7 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 
 **Campo e documentos:**
 - Histórico de mudanças de status.
-- **Status livre para correção:** administrador e atendente podem mudar para qualquer status; a tela mostra os efeitos antes de confirmar.
+- **Status livre para correção:** toda a equipe pode mudar para qualquer status (o técnico, nas OS dele); a tela mostra os efeitos antes de confirmar.
 - **Linha do tempo por etapas:** coletado, recebido na oficina, diagnóstico, peça solicitada e recebida, reparo iniciado, testes, pronto, saiu para entrega e entregue.
 - **Reagendar visita** com motivo, nova data e turno (na OS, na agenda e no campo).
 - **Retorno em garantia:** nova OS vinculada à original.
@@ -54,7 +54,7 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 - Ícone de QR na barra superior; busca global aceita código/URL do QR.
 
 **Gestão:**
-- Lista com filtros por status, busca e coluna de técnico.
+- Lista com filtros por status, coluna de técnico e busca por cliente, telefone, endereço, produto, defeito ou número da OS. Ignora acentos e aceita combinar palavras ("geladeira maria").
 - **Exclusão em cascata** (só administrador) — remove agendamentos, lançamentos financeiros, pagamentos e dados vinculados. É bloqueada se houver pagamento conciliado com o banco.
 - Edição e exclusão de lançamentos no financeiro.
 
@@ -74,6 +74,17 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 - **Agendar devolução** do aparelho pronto na oficina (administrador e atendente, pela OS).
 - Filtro por técnico; link direto para a OS em cada card.
 
+### Início (`/inicio`)
+- Tela de abertura de todos os logins, no celular e no computador.
+- **Visitas de hoje:** a próxima em destaque, com rota no Waze e iniciar ou encerrar visita. O técnico vê as dele.
+- **Precisa de você:** visitas sem encerrar ou para remarcar, orçamentos parados e valores a receber (este só para admin e atendente).
+- Atalhos: nova OS, despesa e ler etiqueta.
+
+### No celular
+- Menu fixo embaixo: Início, Agenda, Ordens, Clientes e Mais (abre o menu completo).
+- **Ordens** em cartões, com busca no topo.
+- **Tela da OS:** ligar, mensagem e rota no Waze; situação atual com o próximo passo em um botão; "Mudar situação" para trocar o status à mão; abas Orçamento, Fotos, Pagamento e Histórico. No computador a tela da OS continua em colunas.
+
 ### Campo (técnicos e admin)
 
 **Técnico (`/campo`):**
@@ -81,11 +92,10 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 - Atalhos: nova OS, despesa, escanear e agenda.
 - Pendências: OS atrasadas, visitas sem check-in e OS sem assinatura.
 - **Minhas OS (`/campo/ordens`)** em abas: em aberto, atrasadas, sem assinatura, cliente ausente e concluídas (30 dias).
-- Check-out com quatro resultados: visita/diagnóstico, serviço concluído, aguardando peça ou aparelho coletado para a oficina.
+- Check-out com quatro resultados: serviço concluído, só avaliação, precisa de peça ou aparelho levado para a oficina. Se o orçamento ainda não foi aprovado, é preciso responder se o cliente aprovou. Dá para registrar o pagamento na mesma tela, e o resumo mostra para onde a ordem vai antes de confirmar.
 - **Despesas de campo:** categoria, foto do comprovante, km, litros e OS opcional. Entram já pagas no financeiro. Sem sinal, ficam guardadas no celular e são enviadas depois, sem duplicar.
 - Compartilhamento de GPS em tempo real.
 - **Pull-to-refresh** para atualizar dados no celular.
-- Login redireciona para `/campo`.
 
 **Admin / atendente (Central de campo):**
 - Mapa com última posição GPS dos técnicos.
@@ -97,7 +107,8 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 - Status da visita com etapas visuais.
 - **Linha do tempo por etapas** do atendimento. O histórico interno, com observações da equipe, não aparece para o cliente.
 - Orçamento com itens e total.
-- Aprovação do orçamento com assinatura digital → **notifica admin/atendente**.
+- Endereço completo do atendimento a domicílio enquanto a OS está em andamento; depois, só bairro e cidade.
+- Aprovação do orçamento no topo da página, com assinatura digital → **notifica admin/atendente**.
 - Bloco **cliente ausente** com assinatura do técnico e foto.
 - **QR PIX** (com botão para copiar o código) e **QR Google** para pagamento e avaliação.
 - **Nota de satisfação (NPS)** depois do serviço concluído.
@@ -105,32 +116,35 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 - Impressão completa da página (`/imprimir/portal/[token]`).
 
 ### Financeiro
+Um item só no menu. As telas antigas (DRE, Resultados, Relatórios, Fluxo de caixa e Despesas de campo) continuam no ar por enquanto, em "Telas antigas" no fim de Quanto sobrou.
+
+- **Financeiro** (`/financeiro`): quanto entrou e saiu no mês, meta do mês e contas em aberto.
+- **Lançamentos** (`/financeiro/lancamentos`): tudo, entrou, saiu ou em aberto, com busca em todos os meses, baixa ou encerramento em lote dos vencidos e exportação CSV.
+- **Quanto sobrou** (`/financeiro/resultado`): resultado do mês ou do ano, por mês, gasto, serviço, cliente ou técnico, com planilha para o contador. Sem nenhum gasto lançado no período, a tela não mostra lucro.
 - Lançamentos de receita e despesa, com edição, cancelamento e exclusão. Lançamento com pagamento registrado não pode ser cancelado nem excluído pela tela do financeiro.
 - **Livro de pagamentos:** cada recebimento ou pagamento é uma linha, com data, conta, forma e taxa. O valor pago e a situação do título são calculados a partir dele.
 - Contas a receber e **a pagar** com vencimento, juros, multa e pagamento parcial.
 - **Contas financeiras** (`/financeiro/contas`): banco, maquininha e caixa. A forma de pagamento escolhe a conta.
 - **Conciliação bancária** (`/financeiro/conciliacao`): importa extrato OFX, CSV ou PDF, sugere correspondências e gera relatório mensal para o contador.
 - **Fluxo de caixa** (`/financeiro/fluxo`): realizado e previsto do mês, saldo e próximos meses.
-- **Pendências** (`/financeiro/pendencias`): baixa ou encerramento em lote de títulos vencidos.
 - **Despesas de campo** (`/financeiro/despesas-campo`): por categoria, custo por km e despesas sem comprovante.
-- **Despesas fixas** (`/financeiro/recorrentes`), geradas por mês sem duplicar.
+- **Contas de todo mês** (`/financeiro/recorrentes`), geradas por mês sem duplicar.
 - **Início do controle financeiro:** data de corte em Configurações. Títulos vencidos antes dela não entram em pendências, no "a receber" do dashboard nem no previsto do fluxo.
 - Lançamento automático da OS (receita + custo de peças).
-- Filtro de vencidos e exportação CSV.
 
 ### Resultados, relatórios e DRE
-- **Resultados e metas** (`/resultados`): meta do mês com ritmo e projeção, 12 meses de histórico, gastos por categoria, gastos do técnico e peças por OS.
+- **Resultados e metas** (`/resultados`, tela antiga): meta do mês com ritmo e projeção, 12 meses de histórico, gastos por categoria, gastos do técnico e peças por OS.
 - DRE por mês ou ano (regime de competência). A receita e o custo de peças da OS entram quando o serviço é concluído.
 - Relatórios gerenciais: clientes, lucratividade, comissão por técnico e retornos em garantia.
 - **Produtividade por técnico** (`/relatorios/produtividade`).
-- Dashboard com gráficos e **badges de alerta**, usando a mesma regra de resultado da DRE.
+- **Dashboard** (`/dashboard`): serviços concluídos no mês, últimos 6 meses e o que está em andamento, usando a mesma regra de resultado da DRE.
 
 ### Catálogo, configurações e usuários
 - Catálogo de serviços e peças.
 - Configurações da empresa (logo, termos, mensagem WhatsApp, comissão, percentual de sinal, início do controle financeiro).
 - Usuários com papéis: **admin**, **atendente**, **tecnico**.
 - **Manutenção** (`/manutencao`, só administrador) — reparo de OS inconsistentes, limpeza de agendamentos e lançamentos órfãos e **encerramento em lote de OS antigas** (`/manutencao/encerrar-antigas`).
-- Busca global (clientes, OS por número; aceita QR/código colado).
+- Busca global: clientes e OS, pelos mesmos campos da lista de ordens. Enter abre a primeira OS; QR ou link colado abre direto.
 
 ### Alertas e notificações (centro profissional)
 
@@ -169,7 +183,7 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 ### PWA e tempo real
 - As telas se atualizam sozinhas quando OS, etapas, pagamentos, lançamentos ou agenda mudam.
 - Instalável no celular, com guia para adicionar à Tela de Início no iPhone.
-- Cache network-first para uso em campo.
+- Cache network-first para uso em campo; ao sair, as telas e a agenda guardadas no aparelho são apagadas (despesas ainda não enviadas ficam).
 - Notificações push (Web Push + VAPID) para todos os perfis.
 
 ---
@@ -179,7 +193,7 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 | Papel | Acesso principal |
 |-------|------------------|
 | **Admin** | Tudo: dashboard, painel, agenda, OS, clientes, financeiro, DRE, usuários, configurações, manutenção, central de campo, alertas |
-| **Atendente** | Operação + financeiro + relatórios + central de campo + alertas (sem usuários, configurações da empresa, manutenção e exclusão de OS ou cliente) |
+| **Atendente** | Operação + financeiro + relatórios + despesas de campo + central de campo + alertas (sem usuários, configurações da empresa, manutenção e exclusão de OS ou cliente) |
 | **Técnico** | Campo, agenda própria, OS próprias, clientes, despesas de campo, escanear OS, alertas |
 
 ---
@@ -250,11 +264,15 @@ npm install
 | 41 | `0041_corte_financeiro.sql` | Início do controle financeiro, OS encerradas no corte |
 | 42 | `0042_realtime_operacao.sql` | Atualização das telas em tempo real |
 | 43 | `0043_reagendamento.sql` | Reagendamento de visita |
+| 44 | `0044_tecnico_edita_cliente.sql` | Técnico edita os clientes das OS dele |
+| 45 | `0045_seguranca_acessos.sql` | Fecha acessos sem login e corta o acesso de usuário desativado |
+| 46 | `0046_portal_sem_observacao_interna.sql` | Link do cliente sem as observações internas do histórico |
+| 50 | `0050_nota_fiscal.sql` | Nota fiscal de serviço (NFS-e): dados fiscais, certificado e notas |
 
    > **Banco já em uso:** faça um backup antes da `0037`. Ela alinha pagamentos antigos ao livro, remove visitas duplicadas e registra os ajustes em `financeiro_migracao_0037_log`.
 
 3. Em **Authentication → Users**, crie usuários e defina o papel em **Usuários** do sistema.
-4. Técnicos: `papel: tecnico` e `ativo: true` para aparecer no select da OS.
+4. Quem atende visitas: `papel: tecnico` ou `admin`, com `ativo: true`, para aparecer no select da OS.
 5. Em **Financeiro → Contas**, informe o saldo inicial de cada conta. Sem ele, o fluxo de caixa não mostra saldo.
 6. Copie **Project URL** e **anon key** em Project Settings → API.
 
@@ -278,6 +296,7 @@ cp .env.example .env.local
 | `VAPID_PRIVATE_KEY` | Push | Chave privada Web Push |
 | `VAPID_SUBJECT` | Push | `mailto:seu@email.com` |
 | `SUPABASE_SERVICE_ROLE_KEY` | Sim* | Notificações, push e ações server-side |
+| `NFSE_CHAVE` | Nota fiscal | Opcional: criptografa o certificado A1 (32 caracteres ou mais). Sem ela, usa uma chave derivada de `VAPID_PRIVATE_KEY` |
 | `CRON_SECRET` | E-mail | Protege cron de resumo diário |
 | `RESEND_API_KEY` | E-mail | Envio de e-mail resumo (opcional) |
 | `EMAIL_FROM` | E-mail | Remetente (ex.: `ServitecPoa <noreply@empresa.com>`) |
@@ -300,7 +319,7 @@ Ou: `npx web-push generate-vapid-keys`
 npm run dev
 ```
 
-Acesse http://localhost:3000 — técnicos → `/campo`; demais papéis → `/dashboard`.
+Acesse http://localhost:3000 — todos os papéis abrem em `/inicio`.
 
 ---
 
@@ -308,8 +327,10 @@ Acesse http://localhost:3000 — técnicos → `/campo`; demais papéis → `/da
 
 ```bash
 npm test            # testes das regras de negócio (Vitest)
-npx tsc --noEmit    # checagem de tipos
+npm run typecheck   # checagem de tipos
 ```
+
+Erro de tipo impede a publicação. Ao criar uma migration que muda tabelas ou funções, atualize também `src/types/database.ts`.
 
 ---
 
@@ -342,6 +363,10 @@ src/
     fluxo-caixa.ts         # Realizado e previsto
     conciliacao.ts         # Sugestões de conciliação bancária
     extrato/               # Leitura de extrato OFX, CSV e PDF
+    situacao-os.ts         # Situação e próximo passo da OS no celular
+    inicio-pendencias.ts   # Lista "Precisa de você"
+    visitas-dia.ts         # Visitas do dia (Início e Campo)
+    previa-checkout.ts     # Prévia do status no check-out
     fila-offline.ts        # Despesas guardadas no celular sem sinal
     corte-financeiro.ts    # Encerramento de OS antigas
     mensagens-cliente.ts   # Textos de WhatsApp
@@ -353,6 +378,8 @@ src/
     pix.ts / qrcode.ts     # QR PIX e imagens QR
   types/database.ts
   components/
+    nav-mobile.tsx         # Menu de baixo no celular
+    os-celular.tsx         # Cabeçalho, situação e abas da OS no celular
     notifications.tsx      # Sino com Realtime
     painel-atendimentos.tsx
     preferencias-alertas-form.tsx
@@ -371,6 +398,7 @@ src/
       recibo/[id]/         # Recibo de pagamento
       conciliacao/         # Relatório mensal da conciliação
     (app)/
+      inicio/              # Tela de abertura
       dashboard/
       painel/              # Painel domicílio + oficina
       escanear/            # Leitor QR da OS
@@ -399,8 +427,8 @@ src/
 1. Admin/atendente abre **Nova OS** → tipo **Domicílio** → técnico, data e turno. O técnico também pode abrir OS, e fica como responsável.
 2. Visita entra na **Agenda** e no **Campo** do técnico (push se ativado).
 3. Técnico faz check-in, registra o diagnóstico e faz o check-out com o resultado da visita.
-4. Cliente aprova o orçamento pelo **portal** → notificação para a loja.
-5. Técnico conclui o serviço → receita no **financeiro** → **DRE** e **Resultados**.
+4. Cliente aprova o orçamento no local (marcado no check-out ou na OS) ou pelo **portal** → notificação para a loja.
+5. Técnico conclui o serviço (ou a OS conclui sozinha, se o serviço já foi feito e só faltava a aprovação) → receita no **financeiro** → **DRE** e **Resultados**.
 
 ### Oficina
 1. Abrir OS → tipo **Oficina** → impressão automática da **etiqueta QR**. Um aparelho coletado em visita também entra na oficina, sem mudar o tipo da OS.
@@ -420,23 +448,26 @@ src/
 
 | Rota | Descrição |
 |------|-----------|
-| `/dashboard` | Visão geral e alertas rápidos |
+| `/inicio` | Tela de abertura: visitas de hoje e o que precisa de você |
+| `/dashboard` | Serviços concluídos, últimos 6 meses e o que está em andamento |
 | `/painel` | Kanban domicílio + grade oficina |
 | `/ordens` | Lista e gestão de OS |
 | `/escanear` | Abrir OS pelo QR da etiqueta |
 | `/campo` | Painel técnico ou central admin |
 | `/agenda` | Calendário semanal |
 | `/campo/ordens` | Minhas OS, em abas |
-| `/financeiro` | Receitas, despesas, vencidos |
+| `/financeiro` | Entrou, saiu, meta do mês e contas em aberto |
+| `/financeiro/lancamentos` | Lista, busca e baixa em lote |
+| `/financeiro/resultado` | Quanto sobrou, no mês ou no ano |
 | `/financeiro/contas` | Contas e saldos iniciais |
 | `/financeiro/conciliacao` | Extrato bancário e conciliação |
-| `/financeiro/fluxo` | Fluxo de caixa |
-| `/financeiro/pendencias` | Títulos vencidos em lote |
-| `/financeiro/recorrentes` | Despesas fixas |
-| `/financeiro/despesas-campo` | Gastos lançados pelo celular |
-| `/resultados` | Resultados e metas |
-| `/dre` | DRE |
-| `/relatorios` | Relatórios gerenciais e produtividade |
+| `/financeiro/fluxo` | Fluxo de caixa (tela antiga) |
+| `/financeiro/pendencias` | Leva a Lançamentos, em aberto |
+| `/financeiro/recorrentes` | Contas de todo mês |
+| `/financeiro/despesas-campo` | Gastos lançados pelo celular (tela antiga) |
+| `/resultados` | Resultados e metas (tela antiga) |
+| `/dre` | DRE (tela antiga) |
+| `/relatorios` | Relatórios gerenciais e produtividade (tela antiga) |
 | `/manutencao` | Reparar OS, limpar órfãos, encerrar OS antigas |
 | `/configuracoes/alertas` | Preferências de notificações |
 | `/os/[token]` | Portal do cliente (público) |

@@ -6,7 +6,7 @@ import { PageHeader, EmptyState } from "@/components/ui";
 import { RecorrenteForm } from "@/components/recorrente-form";
 import { ConfirmButton } from "@/components/confirm-button";
 import { ActionForm } from "@/components/use-action";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, hojeYmdLocal } from "@/lib/format";
 import { salvarRecorrente, alternarRecorrente, excluirRecorrente, gerarDespesasDoMes } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -21,22 +21,22 @@ export default async function RecorrentesPage() {
 
   const lista = recorrentes || [];
   const totalMensal = lista.filter((r) => r.ativo).reduce((s, r) => s + Number(r.valor), 0);
-  const mesAtual = new Date().toISOString().slice(0, 7);
+  const mesAtual = hojeYmdLocal().slice(0, 7);
 
   return (
     <div>
       <PageHeader
-        title="Despesas fixas recorrentes"
-        subtitle={`Total fixo mensal: ${formatCurrency(totalMensal)}`}
+        title="Contas de todo mês"
+        subtitle={`Total por mês: ${formatCurrency(totalMensal)}`}
         action={
           <>
             <Link href="/financeiro" className="btn-secondary">
               <ArrowLeft className="h-4 w-4" /> Voltar
             </Link>
-            <ActionForm action={gerarDespesasDoMes} successMsg="Despesas do mês geradas.">
+            <ActionForm action={gerarDespesasDoMes} successMsg="Contas do mês lançadas.">
               <input type="hidden" name="mes" value={mesAtual} />
               <button className="btn-secondary" title="Lançar estas despesas no mês atual">
-                <RefreshCw className="h-4 w-4" /> Gerar mês atual
+                <RefreshCw className="h-4 w-4" /> Lançar neste mês
               </button>
             </ActionForm>
             <RecorrenteForm categorias={categorias || []} action={salvarRecorrente} />
@@ -46,7 +46,7 @@ export default async function RecorrentesPage() {
 
       {lista.length === 0 ? (
         <EmptyState
-          title="Nenhuma despesa fixa cadastrada"
+          title="Nenhuma conta cadastrada"
           description="Cadastre aluguel, combustível, ferramentas e outras despesas que se repetem todo mês."
         />
       ) : (

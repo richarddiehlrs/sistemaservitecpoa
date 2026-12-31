@@ -5,7 +5,8 @@ import { getConfig } from "@/lib/config";
 import { PushAtivar } from "@/components/push-ativar";
 import { STATUS_OS_ABERTAS, ordenarOsPendentes } from "@/lib/os-status";
 import { STATUS_AGENDA_PENDENTE, STATUS_OS_ATRASO, hojeYmd } from "@/lib/alertas";
-import { CampoAgendaDia, type VisitaCampoDia } from "@/components/campo-agenda-dia";
+import { CampoAgendaDia } from "@/components/campo-agenda-dia";
+import { serializarVisitas } from "@/lib/visitas-dia";
 import { CompartilharGps } from "@/components/compartilhar-gps";
 import { tecnicoDoProfile } from "@/lib/auth-guard";
 import { calcComissaoTecnico, calcLucroOsSimples } from "@/lib/produtividade-tecnico";
@@ -13,7 +14,6 @@ import type { Profile } from "@/types/database";
 import { formatCurrency } from "@/lib/format";
 import { saudacao } from "@/lib/mensagens-cliente";
 import { InstalarIphone } from "@/components/instalar-iphone";
-import { resumoFinanceiroOs } from "@/lib/os-valores";
 import { registrarPosicaoTecnico } from "./actions";
 import { MinhasDespesasCampo } from "./minhas-despesas";
 import { checkinAgendamento, checkoutAgendamento, reagendarVisita } from "../agenda/actions";
@@ -33,7 +33,7 @@ export async function CampoTecnico({ profile }: { profile: Profile }) {
   ] = await Promise.all([
     supabase
       .from("agendamentos")
-      .select("*, clientes(nome, telefone), ordens_servico(numero, valor_itens, valor_visita, abater_visita, desconto, acrescimo, motivo_atendimento, aprovado)")
+      .select("*, clientes(nome, telefone, complemento), ordens_servico(numero, valor_itens, valor_visita, abater_visita, desconto, acrescimo, motivo_atendimento, aprovado, tipo_atendimento)")
       .eq("data", hoje)
       .or(`tecnico_id.eq.${profile.id},tecnico.ilike.%${tecnico}%`)
       .neq("status", "cancelado")
@@ -86,58 +86,7 @@ export async function CampoTecnico({ profile }: { profile: Profile }) {
   );
   const comissaoMes = calcComissaoTecnico(lucroMes, config.comissao_percent);
 
-  const osIdsAgenda = (visitasPendentes || [])
-    .map((a) => a.os_id)
-    .filter((id): id is string => Boolean(id));
-
-  const { data: receitasOs } = osIdsAgenda.length
-    ? await supabase
-        .from("lancamentos_financeiros")
-        .select("os_id, valor_pago")
-        .in("os_id", osIdsAgenda)
-        .eq("tipo", "receita")
-        .neq("status", "cancelado")
-    : { data: [] as { os_id: string; valor_pago: number | null }[] };
-
-  const pagoPorOs = new Map(
-    (receitasOs || []).map((r) => [r.os_id, Number(r.valor_pago) || 0])
-  );
-
-  const visitasSerializadas: VisitaCampoDia[] = visitasPendentes.map((a) => ({
-    id: a.id,
-    status: a.status,
-    tipo: a.tipo,
-    titulo: a.titulo,
-    hora_inicio: a.hora_inicio,
-    hora_fim: a.hora_fim,
-    turno: a.turno,
-    endereco: a.endereco,
-    os_id: a.os_id,
-    checkin_lat: a.checkin_lat,
-    checkin_lng: a.checkin_lng,
-    checkin_at: a.checkin_at,
-    checkout_at: a.checkout_at,
-    clienteNome: a.clientes?.nome ?? null,
-    clienteTelefone: a.clientes?.telefone ?? null,
-    osNumero: a.ordens_servico?.numero ?? null,
-    osResumo: a.ordens_servico
-      ? resumoFinanceiroOs(
-          {
-          valor_itens: Number(a.ordens_servico.valor_itens) || 0,
-          valor_visita: Number(a.ordens_servico.valor_visita) || 0,
-          abater_visita: Boolean(a.ordens_servico.abater_visita),
-          desconto: Number(a.ordens_servico.desconto) || 0,
-          acrescimo: Number(a.ordens_servico.acrescimo) || 0,
-          motivo_atendimento: a.ordens_servico.motivo_atendimento,
-          aprovado: Boolean(a.ordens_servico.aprovado),
-          },
-          {
-            valorPago: a.os_id ? pagoPorOs.get(a.os_id) ?? 0 : 0,
-            visitaPaga: Boolean(a.ordens_servico.abater_visita),
-          }
-        )
-      : null,
-  }));
+  const visitasSerializadas = await serializarVisitas(supabase, visitasPendentes);
 
   const clienteAusente = (osAbertas || []).filter((o) => o.status === "cliente_ausente");
   const pendencias = [

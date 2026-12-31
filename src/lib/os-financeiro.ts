@@ -149,7 +149,9 @@ export async function registrarReceitaVisitaCheckout(
   supabase: Db,
   osId: string,
   valorVisita: number,
-  formaPagamento?: string | null
+  formaPagamento?: string | null,
+  /** YYYY-MM-DD do recebimento; padrão hoje. */
+  dataPagamento?: string | null
 ): Promise<boolean> {
   const visita = Math.round(Number(valorVisita) * 100) / 100;
   if (visita <= 0) return false;
@@ -181,7 +183,7 @@ export async function registrarReceitaVisitaCheckout(
         return false;
       }
     }
-    return inserirPagamentoVisita(supabase, osId, receita.id, falta, forma, hoje);
+    return inserirPagamentoVisita(supabase, osId, receita.id, falta, forma, dataPagamento || hoje);
   }
 
   const { catReceita } = await buscarCategoriasFinanceiras(supabase);
@@ -210,10 +212,10 @@ export async function registrarReceitaVisitaCheckout(
     // Corrida com outra criação: usa a que já existe
     receita = await buscarReceitaAtivaOs(supabase, osId);
     if (!receita) return false;
-    return registrarReceitaVisitaCheckout(supabase, osId, visita, forma);
+    return registrarReceitaVisitaCheckout(supabase, osId, visita, forma, dataPagamento);
   }
 
-  return inserirPagamentoVisita(supabase, osId, criada.id, visita, forma, hoje);
+  return inserirPagamentoVisita(supabase, osId, criada.id, visita, forma, dataPagamento || hoje);
 }
 
 async function inserirPagamentoVisita(
@@ -483,6 +485,72 @@ export async function sincronizarFinanceiroRetornoGarantia(
   }
   if (!data) {
     throw new Error("Não foi possível sincronizar o financeiro do retorno em garantia.");
+  }
+}
+
+/**
+ * Retorno em garantia não gera receita sozinho. Quando o cliente paga algo,
+ * cria (ou aumenta) a receita para caber o pagamento informado.
+ */
+export async function garantirReceitaRetornoGarantia(
+  supabase: Db,
+  osId: string,
+  valorPagamento: number
+): Promise<void> {
+  const receita = await buscarReceitaAtivaOs(supabase, osId);
+  if (receita) {
+    const necessario =
+      Math.round(((Number(receita.valor_pago) || 0) + valorPagamento) * 100) / 100;
+    if (necessario <= Number(receita.valor) + 0.001) return;
+    const { error } = await supabase
+      .from("lancamentos_financeiros")
+      .update({ valor: necessario })
+      .eq("id", receita.id);
+    if (error) throw new Error(`Não foi possível preparar a receita da garantia: ${error.message}`);
+    return;
+  }
+
+  const [{ data: os }, { data: categoria }] = await Promise.all([
+    supabase
+      .from("ordens_servico")
+      .select("numero, cliente_id, valor_total, forma_pagamento")
+      .eq("id", osId)
+      .single(),
+    supabase
+      .from("categorias_financeiras")
+      .select("id")
+      .eq("nome", "Receita retorno garantia")
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  if (!os) throw new Error("Ordem não encontrada.");
+
+  const hoje = hojeYmdLocal();
+  const { error } = await supabase.from("lancamentos_financeiros").insert({
+    tipo: "receita",
+    descricao: `Receita garantia OS-${String(os.numero).padStart(5, "0")}`,
+    categoria_id: categoria?.id ?? null,
+    os_id: osId,
+    cliente_id: os.cliente_id,
+    valor: Math.max(Number(os.valor_total) || 0, valorPagamento),
+    valor_pago: 0,
+    data_competencia: hoje,
+    data_vencimento: hoje,
+    status: "pendente",
+    origem: "sistema",
+    forma_pagamento: os.forma_pagamento,
+    observacoes: "Pagamento do cliente no retorno em garantia",
+  });
+  if (error) throw new Error(`Não foi possível preparar a receita da garantia: ${error.message}`);
+}
+
+/** Orçamento com pagamento parcial não pode mudar. Chamar antes de gravar qualquer alteração. */
+export async function assertSemPagamentoParcialOs(supabase: Db, osId: string): Promise<void> {
+  const receita = await buscarReceitaAtivaOs(supabase, osId);
+  if (receita?.status === "parcial" && Number(receita.valor_pago) > 0) {
+    throw new Error(
+      "Não é possível alterar o valor do orçamento: há pagamento parcial registrado nesta OS. Nada foi salvo."
+    );
   }
 }
 

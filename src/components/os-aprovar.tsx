@@ -5,10 +5,22 @@ import { useRouter } from "next/navigation";
 import { Eraser, Check, Loader2 } from "lucide-react";
 import { aprovarOrcamentoPortal } from "@/app/os/portal-actions";
 
-export function OsAprovar({ token }: { token: string }) {
+const BOTAO =
+  "inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-3 text-base font-semibold text-white hover:bg-emerald-700 disabled:opacity-60";
+
+export function OsAprovar({
+  token,
+  total,
+  equipamento,
+}: {
+  token: string;
+  total: string;
+  equipamento?: string | null;
+}) {
   const router = useRouter();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const desenhando = useRef(false);
+  const [aberto, setAberto] = useState(false);
   const [temTraco, setTemTraco] = useState(false);
   const [obs, setObs] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -64,10 +76,10 @@ export function OsAprovar({ token }: { token: string }) {
     router.refresh();
   }
 
-  return (
-    <div className="space-y-3">
+  const confirmacao = (
+    <>
       <p className="text-sm text-slate-600">
-        Para aprovar o orçamento, assine no quadro abaixo (opcional) e confirme.
+        Se quiser, assine no quadro abaixo. Depois toque em confirmar.
       </p>
       <canvas
         ref={canvasRef}
@@ -101,11 +113,36 @@ export function OsAprovar({ token }: { token: string }) {
         type="button"
         onClick={aprovar}
         disabled={enviando}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-60"
+        className={BOTAO}
       >
         {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-        Aprovar orçamento
+        Confirmar aprovação
       </button>
+    </>
+  );
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="font-semibold text-slate-900">Aprove seu orçamento</h2>
+          {equipamento && <p className="text-sm text-slate-500">{equipamento}</p>}
+        </div>
+        <p className="shrink-0 text-2xl font-bold tabular-nums text-slate-900">{total}</p>
+      </div>
+      {aberto ? (
+        confirmacao
+      ) : (
+        <>
+          <button type="button" onClick={() => setAberto(true)} className={BOTAO}>
+            <Check className="h-5 w-5" />
+            Aprovar orçamento
+          </button>
+          <p className="text-center text-xs text-slate-500">
+            Confira os itens logo abaixo. A confirmação é no próximo passo.
+          </p>
+        </>
+      )}
     </div>
   );
 }

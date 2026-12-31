@@ -6,10 +6,14 @@ export function ExportCsv({
   filename,
   headers,
   rows,
+  rotulo = "Exportar",
+  className = "btn-secondary",
 }: {
   filename: string;
   headers: string[];
   rows: (string | number | null | undefined)[][];
+  rotulo?: string;
+  className?: string;
 }) {
   function download() {
     const sep = ";"; // separador padrão do Excel pt-BR
@@ -29,8 +33,8 @@ export function ExportCsv({
   }
 
   return (
-    <button onClick={download} className="btn-secondary" disabled={rows.length === 0} title="Exportar para Excel/CSV">
-      <Download className="h-4 w-4" /> Exportar
+    <button onClick={download} className={className} disabled={rows.length === 0} title="Exportar para Excel/CSV">
+      <Download className="h-4 w-4" /> {rotulo}
     </button>
   );
 }

@@ -2,16 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Target,
+import {
   LayoutDashboard,
+  Home,
   Users,
   Wrench,
   DollarSign,
-  BarChart3,
   CalendarDays,
-  PieChart,
-  LineChart,
-  CalendarCog,
   BookText,
   Settings,
   UserCog,
@@ -21,7 +18,9 @@ import { Target,
   LayoutGrid,
   QrCode,
   Bell,
+  FileText,
 } from "lucide-react";
+import { limparAgendaOffline } from "@/components/use-agenda-offline";
 import { cn } from "@/lib/utils";
 import { temPermissao, PAPEL_LABEL, type Papel, type Permissao } from "@/lib/permissoes";
 
@@ -35,13 +34,22 @@ type NavItem = {
 
 const GRUPOS: { titulo: string; itens: NavItem[] }[] = [
   {
-    titulo: "Campo",
-    itens: [{ href: "/campo", label: "Campo", icon: MapPin, perms: ["despesas_campo", "campo_central"] }],
+    titulo: "Dia a dia",
+    itens: [
+      { href: "/inicio", label: "Início", icon: Home },
+      { href: "/campo", label: "Campo", icon: MapPin, perms: ["despesas_campo", "campo_central"] },
+    ],
+  },
+  {
+    titulo: "Empresa",
+    itens: [
+      { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, perm: "dashboard" },
+      { href: "/financeiro", label: "Financeiro", icon: DollarSign, perm: "financeiro" },
+    ],
   },
   {
     titulo: "Operação",
     itens: [
-      { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, perm: "dashboard" },
       { href: "/painel", label: "Painel", icon: LayoutGrid, perm: "ordens" },
       { href: "/escanear", label: "Escanear OS", icon: QrCode, perm: "ordens" },
       { href: "/agenda", label: "Agenda", icon: CalendarDays, perm: "agenda" },
@@ -51,23 +59,13 @@ const GRUPOS: { titulo: string; itens: NavItem[] }[] = [
     ],
   },
   {
-    titulo: "Financeiro",
-    itens: [
-      { href: "/financeiro", label: "Financeiro", icon: DollarSign, perm: "financeiro" },
-      { href: "/financeiro/fluxo", label: "Fluxo de caixa", icon: LineChart, perm: "financeiro_fluxo" },
-      { href: "/financeiro/recorrentes", label: "Despesas fixas", icon: CalendarCog, perm: "financeiro_recorrentes" },
-      { href: "/resultados", label: "Resultados e metas", icon: Target, perm: "relatorios" },
-      { href: "/relatorios", label: "Relatórios", icon: PieChart, perm: "relatorios" },
-      { href: "/dre", label: "DRE", icon: BarChart3, perm: "dre" },
-    ],
-  },
-  {
     titulo: "Administração",
     itens: [
       { href: "/catalogo", label: "Catálogo", icon: BookText, perm: "catalogo" },
       { href: "/manutencao", label: "Manutenção", icon: Trash2, perm: "ordens_excluir" },
       { href: "/usuarios", label: "Usuários", icon: UserCog, perm: "usuarios" },
       { href: "/configuracoes", label: "Configurações", icon: Settings, perm: "configuracoes" },
+      { href: "/configuracoes/nota-fiscal", label: "Nota fiscal", icon: FileText, perm: "configuracoes" },
     ],
   },
 ];
@@ -90,7 +88,7 @@ export function Sidebar({
   return (
     <aside
       className={cn(
-        "flex h-screen flex-col bg-gradient-to-b from-slate-900 to-slate-950 text-slate-300 transition-[width] duration-200",
+        "flex h-[100dvh] flex-col bg-gradient-to-b from-slate-900 to-slate-950 text-slate-300 transition-[width] duration-200",
         collapsed ? "w-[76px]" : "w-64"
       )}
     >
@@ -125,7 +123,7 @@ export function Sidebar({
                 {itens.map((item) => {
                   const active =
                     pathname === item.href ||
-                    (pathname.startsWith(item.href + "/") && item.href !== "/financeiro");
+                    pathname.startsWith(item.href + "/");
                   const Icon = item.icon;
                   return (
                     <Link
@@ -160,7 +158,7 @@ export function Sidebar({
         })}
       </nav>
 
-      <div className="border-t border-white/10 p-3">
+      <div className="border-t border-white/10 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         {!collapsed && (
           <div className="mb-2 flex items-center gap-3 rounded-lg px-2 py-2">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-xs font-bold text-white ring-1 ring-white/15">
@@ -174,7 +172,7 @@ export function Sidebar({
             </div>
           </div>
         )}
-        <form action="/auth/signout" method="post">
+        <form action="/auth/signout" method="post" onSubmit={limparAgendaOffline}>
           <button
             type="submit"
             title="Sair"

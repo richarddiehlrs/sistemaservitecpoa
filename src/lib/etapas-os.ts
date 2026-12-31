@@ -13,6 +13,9 @@ export type EtapaOs =
   | "saiu_entrega"
   | "entregue";
 
+/** Pede para a linha do tempo já abrir o registro de uma etapa (`detail` = etapa). */
+export const EVENTO_ESCOLHER_ETAPA = "os-escolher-etapa";
+
 export type LocalEquipamento = "cliente" | "oficina" | "transito" | "entregue";
 
 export const LOCAL_LABEL: Record<LocalEquipamento, string> = {
@@ -63,7 +66,8 @@ export type ContextoEtapa = {
   tipoAtendimento: "domicilio" | "oficina" | string;
 };
 
-const FINALIZADA: StatusOS[] = ["cancelada", "entregue"];
+// "garantia" marca a OS original que teve retorno: o andamento fica na OS do retorno
+const FINALIZADA: StatusOS[] = ["cancelada", "entregue", "garantia"];
 
 /** Etapas que fazem sentido agora (em ordem). */
 export function etapasDisponiveis(c: ContextoEtapa): EtapaOs[] {

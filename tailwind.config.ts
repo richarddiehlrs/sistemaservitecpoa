@@ -5,6 +5,10 @@ const config: Config = {
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
+    // As cores dos selos de situação ficam em src/lib/format.ts
+    "./src/lib/**/*.{ts,tsx}",
+    // Textos dos testes (ex.: "[-3:BRT]") virariam CSS inválido e quebrariam o build
+    "!./src/**/*.test.{ts,tsx}",
   ],
   theme: {
     extend: {

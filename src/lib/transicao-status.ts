@@ -1,8 +1,7 @@
-import type { Papel } from "@/lib/permissoes";
 import { STATUS_OS_LABEL } from "@/lib/format";
 import type { StatusOS } from "@/types/database";
 
-/** Transições permitidas para admin e atendente. */
+/** Próximo passo normal de cada status (vem primeiro na lista). */
 const TRANSICOES_OPERACAO: Partial<Record<StatusOS, StatusOS[]>> = {
   aberta: ["em_analise", "cancelada"],
   em_analise: ["aguardando_aprovacao", "aguardando_peca", "aprovada", "cancelada", "aberta"],
@@ -22,15 +21,6 @@ const TRANSICOES_OPERACAO: Partial<Record<StatusOS, StatusOS[]>> = {
   entregue: ["garantia"],
   garantia: ["em_analise", "concluida"],
   cancelada: ["aberta"],
-};
-
-/** Transições permitidas para técnico (campo) — conclusão e ausente só via check-out formal. */
-const TRANSICOES_TECNICO: Partial<Record<StatusOS, StatusOS[]>> = {
-  em_roteiro: ["em_execucao"],
-  em_execucao: ["aguardando_aprovacao", "aguardando_peca"],
-  aguardando_peca: ["em_execucao"],
-  aprovada: ["em_execucao", "em_roteiro"],
-  aguardando_aprovacao: ["em_roteiro"],
 };
 
 /** Transições automáticas do sistema (check-in, check-out, etc.) — não exigem papel. */
@@ -63,7 +53,7 @@ export function statusPermiteCheckin(status: StatusOS): boolean {
   return STATUS_PERMITE_CHECKIN.includes(status);
 }
 
-/** Todos os status — administrador e atendente podem corrigir para qualquer um. */
+/** Todos os status — qualquer papel da equipe pode mudar para qualquer um. */
 export const TODOS_STATUS: StatusOS[] = [
   "aberta",
   "em_analise",
@@ -79,9 +69,8 @@ export const TODOS_STATUS: StatusOS[] = [
   "cancelada",
 ];
 
-export function transicoesPermitidas(de: StatusOS, papel: Papel): StatusOS[] {
-  if (papel === "tecnico") return TRANSICOES_TECNICO[de] ?? [];
-  // Operação (admin/atendente): fluxo sugerido primeiro, depois qualquer outro (correção)
+/** Mudança manual: livre para toda a equipe (o técnico só mexe nas OS dele). Fluxo sugerido primeiro. */
+export function transicoesPermitidas(de: StatusOS): StatusOS[] {
   const sugeridas = TRANSICOES_OPERACAO[de] ?? [];
   return [...sugeridas, ...TODOS_STATUS.filter((s) => s !== de && !sugeridas.includes(s))];
 }
@@ -106,6 +95,8 @@ export function efeitosMudancaStatus(de: StatusOS, para: StatusOS, aprovado: boo
   if (de === "cancelada" && para !== "cancelada") {
     r.push(aprovado ? "Reabre a OS e a receita volta a ficar a receber (sem duplicar)." : "Reabre a OS.");
   }
+  if (fechados.includes(para) && !aprovado) r.push("Se a OS tem serviço ou peça com valor, marca o orçamento como aprovado pelo cliente.");
+  if (para === "aguardando_peca" && !aprovado) r.push("O orçamento continua sem aprovação do cliente.");
   if (para === "entregue") r.push("Marca o aparelho como devolvido ao cliente.");
   return r;
 }
@@ -113,14 +104,13 @@ export function efeitosMudancaStatus(de: StatusOS, para: StatusOS, aprovado: boo
 export function validarTransicaoStatus(
   de: StatusOS,
   para: StatusOS,
-  papel: Papel,
   opts?: { sistema?: boolean }
 ): void {
   if (de === para) return;
 
   const permitidas = opts?.sistema
     ? TRANSICOES_SISTEMA[de] ?? []
-    : transicoesPermitidas(de, papel);
+    : transicoesPermitidas(de);
 
   if (!permitidas.includes(para)) {
     const deLabel = STATUS_OS_LABEL[de] ?? de;
@@ -132,17 +122,31 @@ export function validarTransicaoStatus(
 /** Resultado informado pelo técnico no check-out. */
 export type CheckoutResultado = "visita" | "servico_concluido" | "aguardando_peca" | "coletado_oficina";
 
-/** Status após check-out de visita domicílio. */
+/** Histórico do check-out com serviço feito; também indica que falta só a aprovação para concluir. */
+export const OBS_CHECKOUT_SERVICO = "Check-out: serviço executado nesta visita";
+
+/**
+ * Status após check-out de visita domicílio.
+ * Sem itens no orçamento não há o que o cliente aprovar: a avaliação fica em
+ * análise (ou aguardando peça) até o orçamento ser montado.
+ */
 export function statusPosCheckout(
   os: {
     status: StatusOS;
     aprovado: boolean;
     tipo_atendimento: string;
+    /** false = ainda não há serviço/peça com valor na OS. */
+    temOrcamento?: boolean;
+    /** Só visita: não há orçamento e a visita foi paga. */
+    visitaPaga?: boolean;
+    /** Já ficou combinada a próxima visita neste check-out. */
+    retornoAgendado?: boolean;
   },
   resultado: CheckoutResultado = "visita"
 ): StatusOS | null {
   if (os.tipo_atendimento !== "domicilio") return null;
   if (os.status !== "em_execucao") return null;
+  const semOrcamento = os.temOrcamento === false && !os.aprovado;
 
   switch (resultado) {
     case "coletado_oficina":
@@ -151,11 +155,13 @@ export function statusPosCheckout(
     case "aguardando_peca":
       // Sem orçamento aprovado: aguarda aprovação do cliente (peça entra no orçamento).
       // Com aprovação: pedido de peça no fornecedor.
-      return os.aprovado ? "aguardando_peca" : "aguardando_aprovacao";
+      return os.aprovado || semOrcamento ? "aguardando_peca" : "aguardando_aprovacao";
     case "servico_concluido":
+      if (semOrcamento && os.visitaPaga) return "concluida";
       return os.aprovado ? "concluida" : "aguardando_aprovacao";
     case "visita":
     default:
+      if (semOrcamento) return os.retornoAgendado ? "em_roteiro" : "em_analise";
       return os.aprovado ? "aprovada" : "aguardando_aprovacao";
   }
 }

@@ -1,5 +1,5 @@
-const CACHE = "servitec-v4";
-const PRECACHE = ["/campo", "/manifest.webmanifest", "/icon.svg"];
+const CACHE = "servitec-v6";
+const PRECACHE = ["/inicio", "/campo", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -18,8 +18,13 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-  if (req.method !== "GET") return;
   const url = new URL(req.url);
+  // Ao sair, apaga as telas guardadas: o próximo a usar o aparelho não vê os dados
+  if (req.method === "POST" && url.origin === self.location.origin && url.pathname === "/auth/signout") {
+    event.waitUntil(caches.delete(CACHE));
+    return;
+  }
+  if (req.method !== "GET") return;
   if (url.origin !== self.location.origin) return;
 
   if (url.pathname === "/campo" || url.pathname.startsWith("/campo")) {

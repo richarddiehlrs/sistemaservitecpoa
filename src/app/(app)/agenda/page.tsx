@@ -11,9 +11,10 @@ import { ExcluirAgendamentoButton } from "@/components/excluir-agendamento-butto
 import { TecnicosMapa, LinkMapaCheckin } from "@/components/tecnicos-mapa";
 import { AgendaForm } from "@/components/agenda-form";
 import { requireProfile } from "@/lib/auth-guard";
-import { nomeTecnico, temPermissao } from "@/lib/permissoes";
+import { PAPEIS_ATENDEM_CAMPO, nomeTecnico, temPermissao } from "@/lib/permissoes";
 import { STATUS_OS_ABERTAS } from "@/lib/os-status";
 import { resumoFinanceiroOs } from "@/lib/os-valores";
+import { valorPagoPorOs } from "@/lib/os-pagamentos";
 import { getConfig } from "@/lib/config";
 import { checkinAgendamento, checkoutAgendamento, criarAgendamento, excluirAgendamento, reagendarVisita } from "./actions";
 import { ReagendarVisita } from "@/components/reagendar-visita";
@@ -76,7 +77,7 @@ export default async function AgendaPage({
   const supabase = await createClient();
   let queryAgenda = supabase
     .from("agendamentos")
-    .select("*, clientes(nome, telefone), ordens_servico(numero, status, valor_itens, valor_visita, abater_visita, desconto, acrescimo, motivo_atendimento)")
+    .select("*, clientes(nome, telefone), ordens_servico(numero, status, valor_itens, valor_visita, abater_visita, desconto, acrescimo, motivo_atendimento, aprovado, tipo_atendimento)")
     .gte("data", ymd(segunda))
     .lte("data", ymd(domingo))
     .order("hora_inicio", { ascending: true });
@@ -105,7 +106,7 @@ export default async function AgendaPage({
           .order("atualizado_at", { ascending: false })
       : Promise.resolve({ data: [] as never[] }),
     ehAdminOuAtendente
-      ? supabase.from("profiles").select("*").eq("papel", "tecnico").eq("ativo", true).order("nome")
+      ? supabase.from("profiles").select("*").in("papel", PAPEIS_ATENDEM_CAMPO).eq("ativo", true).order("nome")
       : Promise.resolve({ data: [] as never[] }),
     podeCriarAgenda
       ? supabase
@@ -138,6 +139,13 @@ export default async function AgendaPage({
   const semanaAnterior = ymd(addDias(segunda, -7));
   const proximaSemana = ymd(addDias(segunda, 7));
   const todos = agendamentos || [];
+  const pagoPorOs = await valorPagoPorOs(
+    supabase,
+    todos
+      .filter((a) => a.status === "em_atendimento")
+      .map((a) => a.os_id)
+      .filter((id): id is string => Boolean(id))
+  );
 
   const pendentes = todos.filter((a) => ["agendado", "confirmado"].includes(a.status));
   const emAtendimento = todos.filter((a) => a.status === "em_atendimento");
@@ -228,9 +236,9 @@ export default async function AgendaPage({
                 <p className="text-sm">{dia.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}</p>
               </div>
 
-              <TurnoBloco titulo="Manhã" icone={<Sun className="h-3.5 w-3.5" />} itens={manha} podeCheckin={podeCheckin} podeExcluir={ehAdminOuAtendente} percentualSinalPadrao={config.percentual_sinal_padrao} />
+              <TurnoBloco titulo="Manhã" icone={<Sun className="h-3.5 w-3.5" />} itens={manha} pagoPorOs={pagoPorOs} podeCheckin={podeCheckin} podeExcluir={ehAdminOuAtendente} percentualSinalPadrao={config.percentual_sinal_padrao} />
               <div className="border-t border-slate-100" />
-              <TurnoBloco titulo="Tarde" icone={<Sunset className="h-3.5 w-3.5" />} itens={tarde} podeCheckin={podeCheckin} podeExcluir={ehAdminOuAtendente} percentualSinalPadrao={config.percentual_sinal_padrao} />
+              <TurnoBloco titulo="Tarde" icone={<Sunset className="h-3.5 w-3.5" />} itens={tarde} pagoPorOs={pagoPorOs} podeCheckin={podeCheckin} podeExcluir={ehAdminOuAtendente} percentualSinalPadrao={config.percentual_sinal_padrao} />
             </div>
           );
         })}
@@ -243,6 +251,7 @@ function TurnoBloco({
   titulo,
   icone,
   itens,
+  pagoPorOs,
   podeCheckin,
   podeExcluir,
   percentualSinalPadrao,
@@ -250,6 +259,7 @@ function TurnoBloco({
   titulo: string;
   icone: ReactNode;
   itens: AgendamentoCard[];
+  pagoPorOs: Map<string, number>;
   podeCheckin: boolean;
   podeExcluir: boolean;
   percentualSinalPadrao: number;
@@ -265,6 +275,7 @@ function TurnoBloco({
           <CardAgendamento
             key={a.id as string}
             a={a}
+            valorPago={a.os_id ? pagoPorOs.get(a.os_id) ?? 0 : 0}
             podeCheckin={podeCheckin}
             podeExcluir={podeExcluir}
             percentualSinalPadrao={percentualSinalPadrao}
@@ -282,11 +293,13 @@ type AgendamentoCard = Agendamento & {
 
 function CardAgendamento({
   a,
+  valorPago,
   podeCheckin,
   podeExcluir,
   percentualSinalPadrao,
 }: {
   a: AgendamentoCard;
+  valorPago: number;
   podeCheckin: boolean;
   podeExcluir: boolean;
   percentualSinalPadrao: number;
@@ -301,6 +314,8 @@ function CardAgendamento({
     desconto?: number;
     acrescimo?: number;
     motivo_atendimento?: string;
+    aprovado?: boolean;
+    tipo_atendimento?: string;
   } | null;
   const cancelado = a.status === "cancelado";
   const reagendado = a.status === "reagendado";
@@ -392,14 +407,19 @@ function CardAgendamento({
             permitirRetorno={Boolean(a.os_id)}
             osResumo={
               os
-                ? resumoFinanceiroOs({
+                ? resumoFinanceiroOs(
+                    {
                     valor_itens: Number(os.valor_itens) || 0,
                     valor_visita: Number(os.valor_visita) || 0,
                     abater_visita: Boolean(os.abater_visita),
                     desconto: Number(os.desconto) || 0,
                     acrescimo: Number(os.acrescimo) || 0,
                     motivo_atendimento: os.motivo_atendimento,
-                  })
+                    aprovado: Boolean(os.aprovado),
+                    tipo_atendimento: os.tipo_atendimento,
+                    },
+                    { valorPago }
+                  )
                 : null
             }
             percentualSinalPadrao={percentualSinalPadrao}

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { UserCog, Trophy } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { PAPEIS_ATENDEM_CAMPO } from "@/lib/permissoes";
 import { getConfig } from "@/lib/config";
 import { requirePermissao } from "@/lib/auth-guard";
 import { mapTecnicos } from "@/lib/tecnicos";
@@ -38,7 +39,7 @@ export default async function ProdutividadePage({
   const config = await getConfig();
 
   const [{ data: perfis }, { data: ordens }, { data: agenda }] = await Promise.all([
-    supabase.from("profiles").select("id, nome, email, papel, ativo").eq("papel", "tecnico").eq("ativo", true).order("nome"),
+    supabase.from("profiles").select("id, nome, email, papel, ativo").in("papel", PAPEIS_ATENDEM_CAMPO).eq("ativo", true).order("nome"),
     supabase
       .from("ordens_servico")
       .select("id, numero, tecnico, tecnico_id, valor_total, custo_total, status, data_abertura")

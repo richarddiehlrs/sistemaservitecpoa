@@ -13,6 +13,7 @@ export function RegistrarPagamentoOs({
   saldoRestante,
   percentualSinalPadrao,
   aprovado,
+  retornoGarantia = false,
   action,
   defaultTipo = "sinal",
 }: {
@@ -20,15 +21,17 @@ export function RegistrarPagamentoOs({
   saldoRestante: number;
   percentualSinalPadrao: number;
   aprovado: boolean;
+  /** Retorno em garantia: valor livre, sem saldo prévio. */
+  retornoGarantia?: boolean;
   action: (formData: FormData) => Promise<ActionResult>;
   defaultTipo?: "sinal" | "parcial" | "saldo";
 }) {
   const { run, pending } = useAction();
   const [valor, setValor] = useState("");
-  const [tipo, setTipo] = useState(defaultTipo);
+  const [tipo, setTipo] = useState<"sinal" | "parcial" | "saldo">(retornoGarantia ? "parcial" : defaultTipo);
   const [forma, setForma] = useState("PIX");
 
-  if (saldoRestante <= 0) return null;
+  if (saldoRestante <= 0 && !retornoGarantia) return null;
 
   const valorSinalPadrao = calcValorSinal(saldoRestante, percentualSinalPadrao);
   const valor30 = calcValorSinal(saldoRestante, 30);
@@ -57,15 +60,19 @@ export function RegistrarPagamentoOs({
         <Banknote className="h-4 w-4" /> Registrar pagamento
       </h4>
       <p className="mb-3 text-xs text-emerald-800">
-        Saldo em aberto: <strong>{formatCurrency(saldoRestante)}</strong>
-        {aprovado
+        {retornoGarantia ? (
+          "Retorno em garantia: se o cliente pagou algo, informe o valor."
+        ) : (
+          <>Saldo em aberto: <strong>{formatCurrency(saldoRestante)}</strong></>
+        )}
+        {retornoGarantia ? "" : aprovado
           ? " — após aprovação do orçamento, registre entrada/sinal ou pagamento parcial."
           : " — sinal disponível após aprovação do cliente."}
       </p>
 
       <form onSubmit={submit} className="space-y-3">
         <input type="hidden" name="tipo" value={tipo} />
-        <div className="flex flex-wrap gap-2">
+        {!retornoGarantia && <div className="flex flex-wrap gap-2">
           {(["sinal", "parcial", "saldo"] as const).map((t) => (
             <button
               key={t}
@@ -80,9 +87,9 @@ export function RegistrarPagamentoOs({
               {t === "sinal" ? "Entrada / sinal" : t === "saldo" ? "Saldo final" : "Parcial"}
             </button>
           ))}
-        </div>
+        </div>}
 
-        {(tipo === "sinal" || tipo === "parcial") && aprovado && (
+        {!retornoGarantia && (tipo === "sinal" || tipo === "parcial") && aprovado && (
           <div className="flex flex-wrap gap-2">
             {percentualSinalPadrao > 0 && percentualSinalPadrao !== 30 && percentualSinalPadrao !== 50 && (
               <button
@@ -121,7 +128,7 @@ export function RegistrarPagamentoOs({
               type="number"
               step="0.01"
               min="0.01"
-              max={saldoRestante}
+              max={retornoGarantia ? undefined : saldoRestante}
               value={valor}
               onChange={(e) => setValor(e.target.value)}
               className="input py-1.5 text-sm"

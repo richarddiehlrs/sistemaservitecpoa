@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requirePermissao } from "@/lib/auth-guard";
 import { hojeYmdLocal, parseNumForm, ymdLocal } from "@/lib/format";
-import { saldoEmAberto } from "@/lib/financeiro";
 import { safeAction, type ActionResult } from "@/lib/action-result";
 import { registrarPagamentoLancamento } from "./pagamentos-actions";
 
@@ -23,9 +22,8 @@ function str(v: FormDataEntryValue | null): string | null {
 }
 
 function revalidarFinanceiro() {
-  revalidatePath("/financeiro");
-  revalidatePath("/financeiro/recorrentes");
-  revalidatePath("/financeiro/fluxo");
+  revalidatePath("/financeiro", "layout"); // todas as telas do financeiro
+  revalidatePath("/resultados");
   revalidatePath("/dre");
   revalidatePath("/relatorios");
   revalidatePath("/dashboard");
@@ -53,6 +51,8 @@ export async function criarLancamento(formData: FormData): Promise<ActionResult>
     const competencia = str(formData.get("data_competencia")) || hoje;
     const vencimento = str(formData.get("data_vencimento")) || competencia;
     const status = String(formData.get("status") || "pendente");
+    const pagoEm = str(formData.get("data_pagamento")) || hoje;
+    if (status === "pago" && pagoEm > hoje) throw new Error("A data do pagamento não pode ser no futuro.");
     const valorTotal = num(formData.get("valor"));
     const taxaCartao = num(formData.get("taxa_cartao"));
     const parcelas = Math.max(1, int(formData.get("parcelas"), 1));
@@ -83,7 +83,7 @@ export async function criarLancamento(formData: FormData): Promise<ActionResult>
         parcela_total: parcelas > 1 ? parcelas : null,
         data_competencia: competencia,
         data_vencimento: addMeses(vencimento, i),
-        data_pagamento: pago ? hoje : null,
+        data_pagamento: pago ? pagoEm : null,
         status: pago ? ("pago" as const) : ("pendente" as const),
         forma_pagamento: forma,
         observacoes,
@@ -100,31 +100,6 @@ export async function criarLancamento(formData: FormData): Promise<ActionResult>
 export async function registrarPagamento(formData: FormData): Promise<ActionResult> {
   await requirePermissao("financeiro");
   return registrarPagamentoLancamento(formData);
-}
-
-export async function marcarPago(id: string): Promise<ActionResult> {
-  return safeAction(async () => {
-    await requirePermissao("financeiro");
-    const supabase = await createClient();
-    const { data: l } = await supabase
-      .from("lancamentos_financeiros")
-      .select("valor, valor_pago, juros, multa, os_id, forma_pagamento")
-      .eq("id", id)
-      .single();
-    if (!l) throw new Error("Lançamento não encontrado.");
-    const saldo = saldoEmAberto(l);
-    if (saldo <= 0) return;
-    const { error } = await supabase.from("os_pagamentos").insert({
-      lancamento_id: id,
-      os_id: l.os_id,
-      tipo: l.os_id ? "saldo" : "baixa",
-      valor: saldo,
-      data_pagamento: hojeYmdLocal(),
-      forma_pagamento: l.forma_pagamento,
-    });
-    if (error) throw new Error(error.message);
-    revalidarFinanceiro();
-  });
 }
 
 /**
@@ -335,8 +310,6 @@ export async function salvarMeta(formData: FormData): Promise<ActionResult> {
       .from("metas_faturamento")
       .upsert({ ano, mes, valor }, { onConflict: "ano,mes" });
     if (error) throw new Error(error.message);
-    revalidatePath("/dashboard");
-    revalidatePath("/relatorios");
-    revalidatePath("/resultados");
+    revalidarFinanceiro();
   });
 }

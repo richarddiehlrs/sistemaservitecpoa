@@ -1,69 +1,52 @@
-/** Registros de agenda/financeiro sem OS válida (exclusões antigas). */
+import type { createClient } from "@/lib/supabase/server";
 
-export type AgendamentoOrfao = {
-  id: string;
-  titulo: string;
-  data: string;
-  status: string;
-  tecnico: string | null;
-  os_id: string | null;
-  motivo: "os_inexistente" | "visita_sem_os";
-};
+type Supabase = Awaited<ReturnType<typeof createClient>>;
 
-export type LancamentoOrfao = {
-  id: string;
-  descricao: string;
-  tipo: string;
-  valor: number;
-  status: string;
-  data_competencia: string;
-  os_id: string | null;
-  motivo: "os_inexistente" | "descricao_os";
-};
+/**
+ * Visitas e lançamentos que sobraram de uma OS excluída.
+ * Ao excluir a OS, o banco esvazia o os_id (on delete set null). Por isso órfão é
+ * só o registro sem os_id com título/descrição de OS: quem tem os_id aponta sempre
+ * para uma OS que existe, e nunca pode ser apagado por esta limpeza.
+ */
+const TITULO_VISITA_OS = "%Visita OS-%";
+const DESCRICAO_LANCAMENTO_OS = "descricao.ilike.Receita OS-%,descricao.ilike.Custo OS-%";
 
-export function filtrarAgendamentosOrfaos(
-  agendamentos: {
-    id: string;
-    titulo: string;
-    data: string;
-    status: string;
-    tecnico: string | null;
-    os_id: string | null;
-  }[],
-  osIdsValidos: Set<string>
-): AgendamentoOrfao[] {
-  return agendamentos
-    .filter((a) => {
-      if (a.os_id && !osIdsValidos.has(a.os_id)) return true;
-      if (!a.os_id && /Visita OS-/i.test(a.titulo)) return true;
-      return false;
-    })
-    .map((a) => ({
-      ...a,
-      motivo: a.os_id && !osIdsValidos.has(a.os_id) ? "os_inexistente" : "visita_sem_os",
-    })) as AgendamentoOrfao[];
+export async function listarOrfaos(supabase: Supabase) {
+  const [ag, lanc] = await Promise.all([
+    supabase
+      .from("agendamentos")
+      .select("id, titulo, data, status, tecnico")
+      .is("os_id", null)
+      .ilike("titulo", TITULO_VISITA_OS)
+      .order("data", { ascending: false }),
+    supabase
+      .from("lancamentos_financeiros")
+      .select("id, descricao, tipo, valor, status, data_competencia")
+      .is("os_id", null)
+      .or(DESCRICAO_LANCAMENTO_OS)
+      .order("data_competencia", { ascending: false }),
+  ]);
+  const erro = ag.error || lanc.error;
+  if (erro) throw new Error(erro.message);
+  return { agendamentos: ag.data ?? [], lancamentos: lanc.data ?? [] };
 }
 
-export function filtrarLancamentosOrfaos(
-  lancamentos: {
-    id: string;
-    descricao: string;
-    tipo: string;
-    valor: number;
-    status: string;
-    data_competencia: string;
-    os_id: string | null;
-  }[],
-  osIdsValidos: Set<string>
-): LancamentoOrfao[] {
-  return lancamentos
-    .filter((l) => {
-      if (l.os_id && !osIdsValidos.has(l.os_id)) return true;
-      if (!l.os_id && /^(Receita|Custo) OS-/i.test(l.descricao)) return true;
-      return false;
-    })
-    .map((l) => ({
-      ...l,
-      motivo: l.os_id && !osIdsValidos.has(l.os_id) ? "os_inexistente" : "descricao_os",
-    })) as LancamentoOrfao[];
+/** Exclui visitas órfãs: todas, ou só a do id. Os filtros valem nos dois casos. */
+export async function excluirAgendamentosOrfaos(supabase: Supabase, id?: string) {
+  let q = supabase.from("agendamentos").delete().is("os_id", null).ilike("titulo", TITULO_VISITA_OS);
+  if (id) q = q.eq("id", id);
+  const { error } = await q;
+  if (error) throw new Error(error.message);
+}
+
+/** Exclui lançamentos órfãos: todos, ou só o do id. Os filtros valem nos dois casos. */
+export async function excluirLancamentosOrfaos(supabase: Supabase, id?: string) {
+  let q = supabase
+    .from("lancamentos_financeiros")
+    .delete()
+    .is("os_id", null)
+    .or(DESCRICAO_LANCAMENTO_OS);
+  if (id) q = q.eq("id", id);
+  const { error } = await q;
+  if (error) throw new Error(error.message);
 }

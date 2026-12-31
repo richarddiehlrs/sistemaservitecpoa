@@ -6,6 +6,7 @@ import { STATUS_OS_LABEL, formatCurrency, parseNumForm } from "@/lib/format";
 import { calcValorSinal } from "@/lib/os-pagamentos";
 import { FORMAS_PAGAMENTO } from "@/lib/formas-pagamento";
 import type { ActionResult } from "@/lib/action-result";
+import { ClientePagou } from "./cliente-pagou";
 import { useAction } from "./use-action";
 import { efeitosMudancaStatus, transicoesSugeridas } from "@/lib/transicao-status";
 import type { StatusOS } from "@/types/database";
@@ -17,6 +18,8 @@ export function OsStatusControl({
   saldoRestante = 0,
   percentualSinalPadrao = 50,
   aprovado = false,
+  saldoFechamento = 0,
+  formaPagamentoOs = null,
 }: {
   statusAtual: string;
   action: (formData: FormData) => Promise<ActionResult>;
@@ -24,6 +27,9 @@ export function OsStatusControl({
   saldoRestante?: number;
   percentualSinalPadrao?: number;
   aprovado?: boolean;
+  /** Baixa automática ao concluir ou entregar (dá para mudar na hora). */
+  saldoFechamento?: number;
+  formaPagamentoOs?: string | null;
 }) {
   const opcoes = transicoesPermitidas.length > 0 ? transicoesPermitidas : [statusAtual];
   const fluxo = transicoesSugeridas(statusAtual as StatusOS);
@@ -35,6 +41,8 @@ export function OsStatusControl({
   const [valorRecebido, setValorRecebido] = useState("");
   const [formaPagamento, setFormaPagamento] = useState("PIX");
   const { run, pending } = useAction();
+  const fechando = status !== statusAtual && (status === "concluida" || status === "entregue");
+  const podePagamentoFechamento = fechando && saldoFechamento > 0;
 
   const indoParaPeca = status === "aguardando_peca" && status !== statusAtual;
   const efeitos = status !== statusAtual ? efeitosMudancaStatus(statusAtual as StatusOS, status as StatusOS, aprovado) : [];
@@ -54,8 +62,9 @@ export function OsStatusControl({
     }
   }, [indoParaPeca]);
 
-  function handle() {
-    const fd = new FormData();
+  function handle(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = podePagamentoFechamento ? new FormData(e.currentTarget) : new FormData();
     fd.set("status", status);
     fd.set("observacao", obs);
     if (podePagamentoPeca && clientePagou) {
@@ -85,7 +94,7 @@ export function OsStatusControl({
   }
 
   return (
-    <div className="space-y-2">
+    <form onSubmit={handle} className="space-y-2">
       <select className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
         <option value={statusAtual}>{STATUS_OS_LABEL[statusAtual] ?? statusAtual} (atual)</option>
         {sugeridas.length > 0 && (
@@ -121,13 +130,6 @@ export function OsStatusControl({
         value={obs}
         onChange={(e) => setObs(e.target.value)}
       />
-
-      {indoParaPeca && !aprovado && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-          Orçamento ainda não aprovado — a OS ficará{" "}
-          <strong>aguardando aprovação</strong>. Registre o pagamento depois, quando o cliente autorizar.
-        </p>
-      )}
 
       {podePagamentoPeca && (
         <div className="rounded-lg border border-orange-200 bg-orange-50/60 p-3 space-y-2">
@@ -206,14 +208,16 @@ export function OsStatusControl({
         </div>
       )}
 
+      {podePagamentoFechamento && <ClientePagou key={status} saldo={saldoFechamento} forma={formaPagamentoOs} />}
+
       <button
-        onClick={handle}
+        type="submit"
         disabled={pending || status === statusAtual}
         className="btn-primary w-full"
       >
         {pending && <Loader2 className="h-4 w-4 animate-spin" />}
         Atualizar status
       </button>
-    </div>
+    </form>
   );
 }

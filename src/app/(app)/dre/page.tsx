@@ -44,6 +44,7 @@ export default async function DrePage({ searchParams }: { searchParams: Promise<
     ["Receita líquida", dre.receitaLiquida],
     ["Custo de peças", -dre.custoPecas],
     ["Custo de serviços terceirizados", -dre.custoServico],
+    ["Custo de retornos em garantia", -dre.custoGarantia],
     ["Lucro bruto", dre.lucroBruto],
     ["Despesas operacionais", -dre.despesaOperacional],
     ["Despesas administrativas", -dre.despesaAdministrativa],
@@ -102,6 +103,7 @@ export default async function DrePage({ searchParams }: { searchParams: Promise<
 
             <Grupo titulo="(−) Custo de peças" valor={-dre.custoPecas} itens={cats(["custo_pecas"])} pct={pct} negativo />
             <Grupo titulo="(−) Serviços terceirizados" valor={-dre.custoServico} itens={cats(["custo_servico"])} pct={pct} negativo />
+            <Grupo titulo="(−) Retornos em garantia" valor={-dre.custoGarantia} itens={cats(["custo_garantia"])} pct={pct} negativo />
             <Total titulo="(=) LUCRO BRUTO" valor={dre.lucroBruto} pct={pct} />
 
             <Grupo titulo="(−) Despesas operacionais" valor={-dre.despesaOperacional} itens={cats(["despesa_operacional"])} pct={pct} negativo />

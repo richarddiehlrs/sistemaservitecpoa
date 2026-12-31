@@ -12,6 +12,8 @@ export function CobrancaWhatsApp({
   vencimento,
   empresa,
   empresaTelefone,
+  rotulo,
+  className = "rounded p-1.5 text-green-600 hover:bg-green-50",
 }: {
   telefone?: string | null;
   cliente?: string | null;
@@ -20,6 +22,8 @@ export function CobrancaWhatsApp({
   vencimento?: string | null;
   empresa: string;
   empresaTelefone?: string | null;
+  rotulo?: string;
+  className?: string;
 }) {
   if (!telefone?.trim()) return null;
   return (
@@ -28,9 +32,9 @@ export function CobrancaWhatsApp({
       destinatario={cliente}
       titulo="Cobrança pelo WhatsApp"
       mensagem={mensagemCobranca({ cliente, descricao, valor, vencimento, empresa, empresaTelefone })}
-      className="rounded p-1.5 text-green-600 hover:bg-green-50"
+      className={className}
     >
-      <MessageCircle className="h-4 w-4" />
+      <MessageCircle className="h-4 w-4" /> {rotulo}
     </WhatsAppEnviar>
   );
 }

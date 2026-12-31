@@ -35,13 +35,13 @@ export function MetaCard({
   }
 
   return (
-    <div className="card p-5">
+    <div className="rounded-2xl border border-slate-200 bg-white p-[18px]">
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="flex items-center gap-2 font-semibold text-slate-900">
-          <Target className="h-4 w-4 text-brand-600" /> Meta de faturamento
+        <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
+          <Target className="h-4 w-4 text-brand-600" /> Meta do mês
         </h2>
-        {!editando && (
-          <button onClick={() => setEditando(true)} className="text-slate-400 hover:text-brand-600" title="Definir meta">
+        {!editando && meta > 0 && (
+          <button onClick={() => setEditando(true)} className="-mr-2 flex h-11 w-11 items-center justify-center text-slate-500 hover:text-brand-600" title="Mudar a meta">
             <Pencil className="h-4 w-4" />
           </button>
         )}
@@ -82,14 +82,14 @@ export function MetaCard({
           <div className="mt-3 h-3 w-full overflow-hidden rounded-full bg-slate-100">
             <div className={`h-full rounded-full transition-all ${cor}`} style={{ width: `${pct}%` }} />
           </div>
-          <p className="mt-2 text-xs text-slate-500">
-            {pct >= 100 ? "Meta atingida! 🎉" : `Faltam ${formatCurrency(falta)} para bater a meta.`}
+          <p className="mt-2 text-sm text-slate-600">
+            {pct >= 100 ? "Meta atingida!" : `Faltam ${formatCurrency(falta)} para bater a meta.`}
           </p>
         </>
       ) : (
-        <div className="py-4 text-center">
-          <p className="text-sm text-slate-400">Nenhuma meta definida para este mês.</p>
-          <button onClick={() => setEditando(true)} className="btn-secondary mt-2">
+        <div>
+          <p className="text-[15px] text-slate-600">Nenhuma meta definida para este mês.</p>
+          <button onClick={() => setEditando(true)} className="btn-toque mt-3 border border-slate-300 bg-white text-slate-900">
             Definir meta
           </button>
         </div>
