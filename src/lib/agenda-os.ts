@@ -14,6 +14,8 @@ export async function sincronizarAgendamentoOs(
     turno: string | null;
     tecnico: string | null;
     tecnico_id: string | null;
+    /** false = se a visita já foi feita, não abre outra (edição sem mudar a data). */
+    novaVisitaSeRealizada?: boolean;
   }
 ) {
   if (!opts.data || !opts.tecnico_id) return;
@@ -86,6 +88,7 @@ export async function sincronizarAgendamentoOs(
     }
 
     if (["realizado", "cancelado"].includes(existente.status)) {
+      if (opts.novaVisitaSeRealizada === false) return existente.id;
       const { data: novo, error } = await supabase
         .from("agendamentos")
         .insert({ ...payload, status: "agendado" })

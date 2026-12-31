@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { statusAposAprovacao, calcValorAprovadoOs } from "@/lib/aprovacao-os";
+import { statusAposAprovacao, calcValorAprovadoOs, concluirServicoJaExecutado, orcamentoAprovadoMudou } from "@/lib/aprovacao-os";
+import { podeAprovarOrcamentoEquipe, podeAprovarOrcamentoPortal } from "@/lib/portal-aprovacao";
 import { calcValorTotalCliente, resumoOrcamentoCliente } from "@/lib/os-valores";
 import {
   agruparLucroPorTecnico,
@@ -374,5 +375,55 @@ describe("mensagens WhatsApp cliente", () => {
     });
     expect(msg).toContain("Maria");
     expect(msg).toContain("https://exemplo.com/os/abc");
+  });
+});
+
+describe("check-out sem orçamento montado", () => {
+  const os = { status: "em_execucao" as const, aprovado: false, tipo_atendimento: "domicilio", temOrcamento: false };
+
+  it("só avaliação fica em análise, ou em roteiro se o retorno já foi marcado", () => {
+    expect(statusPosCheckout(os, "visita")).toBe("em_analise");
+    expect(statusPosCheckout({ ...os, retornoAgendado: true }, "visita")).toBe("em_roteiro");
+  });
+
+  it("precisa de peça fica aguardando peça", () => {
+    expect(statusPosCheckout(os, "aguardando_peca")).toBe("aguardando_peca");
+  });
+
+  it("serviço concluído só fecha se a visita foi paga", () => {
+    expect(statusPosCheckout({ ...os, visitaPaga: true }, "servico_concluido")).toBe("concluida");
+    expect(statusPosCheckout(os, "servico_concluido")).toBe("aguardando_aprovacao");
+  });
+});
+
+describe("aprovação pela equipe durante a visita", () => {
+  it("equipe aprova em execução; o portal não", () => {
+    const os = { aprovado: false, status: "em_execucao", valorTotal: 300 };
+    expect(podeAprovarOrcamentoEquipe(os)).toBe(true);
+    expect(podeAprovarOrcamentoPortal(os)).toBe(false);
+    expect(podeAprovarOrcamentoEquipe({ ...os, valorTotal: 0 })).toBe(false);
+  });
+
+  it("orcamentoAprovadoMudou compara com o valor aprovado", () => {
+    const antes = { aprovado: true, valor_aprovado: 500, valor_itens: 600, valor_visita: 100, abater_visita: true, desconto: 0, acrescimo: 0 };
+    expect(orcamentoAprovadoMudou(antes, 500)).toBe(false);
+    expect(orcamentoAprovadoMudou(antes, 550)).toBe(true);
+    expect(orcamentoAprovadoMudou({ ...antes, aprovado: false }, 550)).toBe(false);
+  });
+
+  it("aprovar não conclui a OS quando o check-out não foi de serviço feito", async () => {
+    const consulta = (data: unknown) => {
+      const q: Record<string, unknown> = { data };
+      for (const m of ["select", "eq", "order", "limit"]) q[m] = () => q;
+      q.maybeSingle = async () => ({ data });
+      return q;
+    };
+    const supabase = {
+      from: (t: string) =>
+        t === "ordens_servico"
+          ? consulta({ status: "aprovada", aprovado: true })
+          : consulta([{ observacao: "Orçamento aprovado (ERP)" }, { observacao: "Check-out: só avaliação" }]),
+    };
+    expect(await concluirServicoJaExecutado(supabase as never, "os1")).toBe(false);
   });
 });

@@ -63,7 +63,8 @@ export type ContextoEtapa = {
   tipoAtendimento: "domicilio" | "oficina" | string;
 };
 
-const FINALIZADA: StatusOS[] = ["cancelada", "entregue"];
+// "garantia" marca a OS original que teve retorno: o andamento fica na OS do retorno
+const FINALIZADA: StatusOS[] = ["cancelada", "entregue", "garantia"];
 
 /** Etapas que fazem sentido agora (em ordem). */
 export function etapasDisponiveis(c: ContextoEtapa): EtapaOs[] {

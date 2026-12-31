@@ -14,6 +14,7 @@ import { formatCurrency } from "@/lib/format";
 import { saudacao } from "@/lib/mensagens-cliente";
 import { InstalarIphone } from "@/components/instalar-iphone";
 import { resumoFinanceiroOs } from "@/lib/os-valores";
+import { valorPagoPorOs } from "@/lib/os-pagamentos";
 import { registrarPosicaoTecnico } from "./actions";
 import { MinhasDespesasCampo } from "./minhas-despesas";
 import { checkinAgendamento, checkoutAgendamento, reagendarVisita } from "../agenda/actions";
@@ -90,18 +91,7 @@ export async function CampoTecnico({ profile }: { profile: Profile }) {
     .map((a) => a.os_id)
     .filter((id): id is string => Boolean(id));
 
-  const { data: receitasOs } = osIdsAgenda.length
-    ? await supabase
-        .from("lancamentos_financeiros")
-        .select("os_id, valor_pago")
-        .in("os_id", osIdsAgenda)
-        .eq("tipo", "receita")
-        .neq("status", "cancelado")
-    : { data: [] as { os_id: string; valor_pago: number | null }[] };
-
-  const pagoPorOs = new Map(
-    (receitasOs || []).map((r) => [r.os_id, Number(r.valor_pago) || 0])
-  );
+  const pagoPorOs = await valorPagoPorOs(supabase, osIdsAgenda);
 
   const visitasSerializadas: VisitaCampoDia[] = visitasPendentes.map((a) => ({
     id: a.id,
@@ -133,7 +123,6 @@ export async function CampoTecnico({ profile }: { profile: Profile }) {
           },
           {
             valorPago: a.os_id ? pagoPorOs.get(a.os_id) ?? 0 : 0,
-            visitaPaga: Boolean(a.ordens_servico.abater_visita),
           }
         )
       : null,

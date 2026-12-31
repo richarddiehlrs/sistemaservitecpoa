@@ -81,7 +81,7 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 - Atalhos: nova OS, despesa, escanear e agenda.
 - Pendências: OS atrasadas, visitas sem check-in e OS sem assinatura.
 - **Minhas OS (`/campo/ordens`)** em abas: em aberto, atrasadas, sem assinatura, cliente ausente e concluídas (30 dias).
-- Check-out com quatro resultados: visita/diagnóstico, serviço concluído, aguardando peça ou aparelho coletado para a oficina.
+- Check-out com quatro resultados: serviço concluído, só avaliação, precisa de peça ou aparelho levado para a oficina. Na mesma tela dá para marcar que o cliente aprovou o orçamento e registrar o pagamento.
 - **Despesas de campo:** categoria, foto do comprovante, km, litros e OS opcional. Entram já pagas no financeiro. Sem sinal, ficam guardadas no celular e são enviadas depois, sem duplicar.
 - Compartilhamento de GPS em tempo real.
 - **Pull-to-refresh** para atualizar dados no celular.
@@ -402,8 +402,8 @@ src/
 1. Admin/atendente abre **Nova OS** → tipo **Domicílio** → técnico, data e turno. O técnico também pode abrir OS, e fica como responsável.
 2. Visita entra na **Agenda** e no **Campo** do técnico (push se ativado).
 3. Técnico faz check-in, registra o diagnóstico e faz o check-out com o resultado da visita.
-4. Cliente aprova o orçamento pelo **portal** → notificação para a loja.
-5. Técnico conclui o serviço → receita no **financeiro** → **DRE** e **Resultados**.
+4. Cliente aprova o orçamento no local (marcado no check-out ou na OS) ou pelo **portal** → notificação para a loja.
+5. Técnico conclui o serviço (ou a OS conclui sozinha, se o serviço já foi feito e só faltava a aprovação) → receita no **financeiro** → **DRE** e **Resultados**.
 
 ### Oficina
 1. Abrir OS → tipo **Oficina** → impressão automática da **etiqueta QR**. Um aparelho coletado em visita também entra na oficina, sem mudar o tipo da OS.

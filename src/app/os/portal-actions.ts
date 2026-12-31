@@ -2,7 +2,7 @@
 
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { notificarOsAprovada } from "@/lib/notificacoes";
-import type { AprovarOsResult } from "@/lib/aprovacao-os";
+import { concluirServicoJaExecutado, type AprovarOsResult } from "@/lib/aprovacao-os";
 import type { Database } from "@/types/database";
 import { createClient } from "@/lib/supabase/server";
 
@@ -87,6 +87,9 @@ export async function aprovarOrcamentoPortal(
       clienteNome: res.cliente_nome ?? undefined,
       tecnicoId: res.tecnico_id,
     }).catch(() => {});
+
+    const admin = supabaseAdmin();
+    if (admin) await concluirServicoJaExecutado(admin, res.os_id, { portal: true });
   }
 
   return { ok: true };
