@@ -241,6 +241,7 @@ sequenceDiagram
 | Aprovação | Botão no **topo** da página, com o total e os itens logo abaixo. O toque abre a confirmação, com assinatura opcional + RPC `portal_aprovar_orcamento` |
 | Pós-aprovação | Notificações. A receita só nasce na conclusão (seção 5.2) |
 | QR PIX / Google | PIX com o **saldo que falta pagar** (com botão de copiar) e avaliação. OS quitada não mostra PIX; se não der para consultar os pagamentos, o PIX sai sem valor |
+| Nota fiscal | `PortalNotas`: **Baixar nota fiscal**, só quando a OS tem nota de verdade autorizada. Nota de teste ou cancelada não aparece. O PDF traz o CPF e o endereço do cliente que constam na nota, mesmo com a OS concluída |
 | NPS | Nota e comentário, com a OS concluída ou entregue |
 | Retorno | Próxima visita agendada e aviso de retorno em garantia |
 | Impressão | `/imprimir/portal/[token]` — dados completos, assinaturas, empresa |

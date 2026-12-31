@@ -3,7 +3,9 @@ import { CheckCircle2, Clock, UserX } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { linhaEndereco } from "@/lib/endereco-portal";
 import { carregarEnderecoPortal } from "@/lib/portal-endereco";
+import { carregarNotasPortal } from "@/lib/portal-notas";
 import { OsAprovar } from "@/components/os-aprovar";
+import { PortalNotas } from "@/components/portal-notas";
 import { PortalQrCodes } from "@/components/portal-qr-codes";
 import { PortalAcompanhamento } from "@/components/portal-visita";
 import { PortalRetornoAgendado } from "@/components/portal-retorno-agendado";
@@ -34,11 +36,12 @@ export default async function PortalOsPage({
   const { token } = await params;
   const supabase = await createClient();
 
-  const [{ data, error }, { data: etapasData }, enderecoCompleto] = await Promise.all([
+  const [{ data, error }, { data: etapasData }, enderecoCompleto, notas] = await Promise.all([
     supabase.rpc("os_publica", { p_token: token }),
     // Linha do tempo (0040); se a função ainda não existir, o portal segue sem ela
     supabase.rpc("os_publica_etapas", { p_token: token }),
     carregarEnderecoPortal(token),
+    carregarNotasPortal(token),
   ]);
   const os = data as any;
   const etapasPortal = (Array.isArray(etapasData) ? etapasData : []) as EtapaPortal[];
@@ -235,6 +238,8 @@ export default async function PortalOsPage({
           {os.diagnostico && <Bloco titulo="Diagnóstico" valor={os.diagnostico} />}
           {os.servico && <Bloco titulo="Serviço executado" valor={os.servico} />}
         </div>
+
+        <PortalNotas token={token} notas={notas} />
 
         <PortalRetornoAgendado
           agendamento={
