@@ -149,7 +149,9 @@ export async function registrarReceitaVisitaCheckout(
   supabase: Db,
   osId: string,
   valorVisita: number,
-  formaPagamento?: string | null
+  formaPagamento?: string | null,
+  /** YYYY-MM-DD do recebimento; padrão hoje. */
+  dataPagamento?: string | null
 ): Promise<boolean> {
   const visita = Math.round(Number(valorVisita) * 100) / 100;
   if (visita <= 0) return false;
@@ -181,7 +183,7 @@ export async function registrarReceitaVisitaCheckout(
         return false;
       }
     }
-    return inserirPagamentoVisita(supabase, osId, receita.id, falta, forma, hoje);
+    return inserirPagamentoVisita(supabase, osId, receita.id, falta, forma, dataPagamento || hoje);
   }
 
   const { catReceita } = await buscarCategoriasFinanceiras(supabase);
@@ -210,10 +212,10 @@ export async function registrarReceitaVisitaCheckout(
     // Corrida com outra criação: usa a que já existe
     receita = await buscarReceitaAtivaOs(supabase, osId);
     if (!receita) return false;
-    return registrarReceitaVisitaCheckout(supabase, osId, visita, forma);
+    return registrarReceitaVisitaCheckout(supabase, osId, visita, forma, dataPagamento);
   }
 
-  return inserirPagamentoVisita(supabase, osId, criada.id, visita, forma, hoje);
+  return inserirPagamentoVisita(supabase, osId, criada.id, visita, forma, dataPagamento || hoje);
 }
 
 async function inserirPagamentoVisita(

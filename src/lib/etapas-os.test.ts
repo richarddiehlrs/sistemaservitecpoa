@@ -45,7 +45,7 @@ describe("etapas da OS", () => {
           for (const e of etapasDisponiveis(ctx)) {
             const alvo = efeitoEtapa(e, ctx).status;
             if (alvo && alvo !== status) {
-              expect(() => validarTransicaoStatus(status, alvo, "admin", { sistema: true }), `${status}→${alvo} (${e})`).not.toThrow();
+              expect(() => validarTransicaoStatus(status, alvo, { sistema: true }), `${status}→${alvo} (${e})`).not.toThrow();
             }
           }
         }

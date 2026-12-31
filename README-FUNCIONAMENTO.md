@@ -117,16 +117,19 @@ OS concluída, entregue ou cancelada só pode ser editada pelo admin.
 
 | Quem | Regra |
 |------|-------|
-| Admin e atendente | Qualquer status. A tela separa "Próximo passo" de "Corrigir para" e mostra os efeitos antes de confirmar |
-| Técnico | Só as transições de campo. Conclusão e cliente ausente têm fluxo próprio |
+| Admin, atendente e técnico (nas OS dele) | Qualquer status. A tela separa "Próximo passo" de "Corrigir para" e mostra os efeitos antes de confirmar |
 | Sistema | Check-in, check-out, etapas e reagendamento, com matriz própria |
 
 **Efeitos para saber:**
 - Há no máximo **uma receita ativa por OS**.
 - Reabrir uma OS concluída limpa a data de conclusão: ela sai do faturamento até ser concluída de novo.
+- Trocar entre `concluida` e `entregue`, ou voltar de `garantia`, mantém a data de conclusão que já existia.
+- Concluir ou entregar já vem com a **baixa automática** do que falta receber, incluindo a visita ainda não paga ("Sim, tudo"); dá para trocar por "Uma parte" ou "Ainda não". Vale na mudança de status, na linha do tempo e no check-out com serviço concluído. OS só com visita também conclui assim, com a visita paga por inteiro. Exceções: "Pronto" com o aparelho fora da casa do cliente vem em "Ainda não", e retorno em garantia não tem baixa automática. O valor é conferido (`lerPagamentoFechamento`) antes de mudar o status.
+- Aprovação pelo portal nunca dá baixa: só a equipe confirma recebimento.
 - Lançamento com dinheiro recebido ou pago **nunca** é cancelado pela mudança de status.
 - Reativar uma OS cancelada já aprovada reaproveita a receita, sem duplicar.
-- Pedir peça sem orçamento aprovado leva a OS para `aguardando_aprovacao`.
+- Na mudança manual, concluir ou entregar uma OS com valores ainda não aprovados marca o orçamento como aprovado; `aguardando_peca` sem aprovação mantém o orçamento em aberto.
+- No check-out, pedir peça com itens não aprovados leva a OS para `aguardando_aprovacao`.
 
 A aprovação tem caminho próprio: `executarAprovacaoOs` (`src/lib/aprovacao-os.ts`) no ERP e a função `portal_aprovar_orcamento` no portal. A equipe também aprova com a visita marcada ou em andamento; o portal, não.
 
@@ -377,7 +380,7 @@ Toda conciliação pode ser desfeita.
 
 **Arquivos:** `src/lib/corte-financeiro.ts` · `src/app/(app)/financeiro/pendencias/` · migration `0041`
 
-**Pendências** (`/financeiro/pendencias`) trata títulos vencidos em lote: dar baixa no que já foi pago, ou encerrar o que não será cobrado. Encerrar cancela o título sem pagamento e reduz o parcial ao valor já pago.
+**Pendências** (`/financeiro/pendencias`) trata em lote os títulos vencidos e os de OS já concluída ou entregue: dar baixa no que já foi pago, ou encerrar o que não será cobrado. Encerrar cancela o título sem pagamento e reduz o parcial ao valor já pago.
 
 **Início do controle financeiro** é uma data em Configurações. Títulos vencidos antes dela não entram em Pendências, no "a receber" do Dashboard nem no previsto e nos vencidos do fluxo. O histórico continua consultável.
 

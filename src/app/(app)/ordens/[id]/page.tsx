@@ -148,7 +148,7 @@ export default async function OrdemDetalhePage({
   const lucroOs = calcLucroOs(lancamentosAtivos);
 
   const statusAction = alterarStatusForm.bind(null, id);
-  const transicoesStatus = transicoesPermitidas(os.status as StatusOS, profile.papel);
+  const transicoesStatus = transicoesPermitidas(os.status as StatusOS);
   const podeEditarOs =
     profile.papel === "admin" ||
     !["concluida", "entregue", "cancelada"].includes(os.status);
@@ -254,6 +254,8 @@ export default async function OrdemDetalhePage({
       saldoRestante={finResumo.saldoRestante}
       percentualSinalPadrao={config.percentual_sinal_padrao}
       aprovado={Boolean(os.aprovado)}
+      saldoFechamento={retornoGarantia ? 0 : finResumo.saldoFechamento}
+      formaPagamentoOs={os.forma_pagamento}
     />
   );
 
@@ -556,6 +558,8 @@ export default async function OrdemDetalhePage({
             })}
             local={(os.local_equipamento ?? "cliente") as LocalEquipamento}
             action={registrarEtapaOs.bind(null, id)}
+            saldoPagamento={retornoGarantia ? 0 : finResumo.saldoFechamento}
+            formaPagamentoOs={os.forma_pagamento}
             agendarEntrega={
               os.status === "concluida" && os.local_equipamento === "oficina"
                 ? agendarDevolucaoOs.bind(null, id)

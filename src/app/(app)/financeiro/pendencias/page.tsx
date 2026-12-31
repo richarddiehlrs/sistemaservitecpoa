@@ -24,7 +24,7 @@ type Row = {
   ordens_servico: { numero: number; status: string; data_conclusao: string | null } | null;
 };
 
-/** Títulos vencidos em aberto: dar baixa (já pago) ou encerrar (não será cobrado). */
+/** Títulos em aberto vencidos ou de serviço já terminado: dar baixa (já pago) ou encerrar (não será cobrado). */
 export default async function PendenciasPage() {
   await requirePermissao("financeiro");
   const supabase = await createClient();
@@ -37,7 +37,6 @@ export default async function PendenciasPage() {
       .from("lancamentos_financeiros")
       .select("id, tipo, descricao, valor, valor_pago, juros, multa, data_vencimento, os_id, clientes(nome), ordens_servico(numero, status, data_conclusao)")
       .in("status", ["pendente", "parcial"])
-      .lt("data_vencimento", hoje)
       .gte("data_vencimento", corte ?? "1900-01-01")
       .order("data_vencimento")
       .range(de, de + 999);
@@ -49,7 +48,11 @@ export default async function PendenciasPage() {
   const dias = (d: string) => Math.round((Date.parse(hoje) - Date.parse(d)) / 86_400_000);
   const itens = rows
     .map((r) => ({ r, saldo: saldoEmAberto(r) }))
-    .filter((x) => x.saldo > 0)
+    .filter(
+      ({ r, saldo }) =>
+        saldo > 0 &&
+        (r.data_vencimento! < hoje || ["concluida", "entregue"].includes(r.ordens_servico?.status ?? ""))
+    )
     .map(({ r, saldo }): PendenciaItem & { tipo: Row["tipo"] } => ({
       id: r.id,
       tipo: r.tipo,
@@ -76,7 +79,7 @@ export default async function PendenciasPage() {
       </Link>
       <PageHeader
         title="Pendências do financeiro"
-        subtitle={`Títulos vencidos em aberto${corte ? ` desde ${corte.split("-").reverse().join("/")}` : ""} — a receber ${formatCurrency(soma(receber))} • a pagar ${formatCurrency(soma(pagar))}`}
+        subtitle={`Vencidos ou de serviço já terminado, em aberto${corte ? ` desde ${corte.split("-").reverse().join("/")}` : ""} — a receber ${formatCurrency(soma(receber))} • a pagar ${formatCurrency(soma(pagar))}`}
       />
       <p className="mb-4 max-w-3xl text-sm text-slate-600">
         Se o cliente já pagou (ou você já pagou a conta) e isso não foi registrado, marque e use <strong>“Já foi recebido/pago”</strong> —
@@ -87,7 +90,7 @@ export default async function PendenciasPage() {
         <EmptyState title="Nenhuma pendência vencida" description="O financeiro está em dia." />
       ) : (
         <>
-          <PendenciasLista titulo="A receber (vencidos)" tipo="receita" itens={receber} />
+          <PendenciasLista titulo="A receber" tipo="receita" itens={receber} />
           <PendenciasLista titulo="A pagar (vencidos)" tipo="despesa" itens={pagar} />
         </>
       )}

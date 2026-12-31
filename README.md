@@ -35,7 +35,7 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 
 **Campo e documentos:**
 - Histórico de mudanças de status.
-- **Status livre para correção:** administrador e atendente podem mudar para qualquer status; a tela mostra os efeitos antes de confirmar.
+- **Status livre para correção:** toda a equipe pode mudar para qualquer status (o técnico, nas OS dele); a tela mostra os efeitos antes de confirmar.
 - **Linha do tempo por etapas:** coletado, recebido na oficina, diagnóstico, peça solicitada e recebida, reparo iniciado, testes, pronto, saiu para entrega e entregue.
 - **Reagendar visita** com motivo, nova data e turno (na OS, na agenda e no campo).
 - **Retorno em garantia:** nova OS vinculada à original.

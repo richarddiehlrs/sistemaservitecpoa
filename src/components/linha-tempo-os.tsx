@@ -20,6 +20,7 @@ import { ETAPAS, EVENTO_ESCOLHER_ETAPA, LOCAL_LABEL, type EtapaOs, type LocalEqu
 import { mensagemEtapa, type ContextoMensagemCliente } from "@/lib/mensagens-cliente";
 import { telefoneComDDI } from "@/lib/whatsapp";
 import type { ActionResult } from "@/lib/action-result";
+import { ClientePagou } from "./cliente-pagou";
 import { useAction } from "./use-action";
 import { WhatsAppEnviar } from "./whatsapp-enviar";
 
@@ -53,6 +54,8 @@ export function LinhaTempoOs({
   ctxMensagem,
   agendarEntrega,
   entregaAgendada,
+  saldoPagamento = 0,
+  formaPagamentoOs = null,
 }: {
   etapas: EtapaRegistrada[];
   disponiveis: EtapaOs[];
@@ -63,6 +66,9 @@ export function LinhaTempoOs({
   /** Presente quando o aparelho está pronto na oficina. */
   agendarEntrega?: (fd: FormData) => Promise<ActionResult>;
   entregaAgendada?: string | null;
+  /** Quanto falta receber: baixa em "Pronto" e "Entregue". */
+  saldoPagamento?: number;
+  formaPagamentoOs?: string | null;
 }) {
   const [escolhida, setEscolhida] = useState<EtapaOs | null>(null);
   const [avisar, setAvisar] = useState(true);
@@ -136,6 +142,15 @@ export function LinhaTempoOs({
                   <label className="label text-xs">{escolhida === "peca_solicitada" ? "Previsão de chegada da peça" : "Previsão"}</label>
                   <input name="previsao" type="date" className="input py-1.5 text-sm" />
                 </div>
+              )}
+              {(escolhida === "pronto" || escolhida === "entregue") && saldoPagamento > 0 && (
+                <ClientePagou
+                  key={escolhida}
+                  saldo={saldoPagamento}
+                  forma={formaPagamentoOs}
+                  // Pronto na oficina: o cliente costuma pagar só na entrega
+                  inicial={escolhida === "pronto" && local !== "cliente" ? "nao" : "tudo"}
+                />
               )}
               <input name="observacao" className="input py-1.5 text-sm" placeholder="Observação (opcional, aparece para o cliente)" />
               <label className={`flex items-center gap-2 text-xs ${temTelefone ? "text-slate-600" : "text-slate-400"}`}>

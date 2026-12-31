@@ -84,7 +84,7 @@ export function PendenciasLista({
           <thead>
             <tr>
               <th className="w-8" />
-              <th>Venceu</th>
+              <th>Vencimento</th>
               <th>Título</th>
               {receber && <th>OS</th>}
               <th className="text-right">Já pago</th>
@@ -103,7 +103,7 @@ export function PendenciasLista({
                 </td>
                 <td className="whitespace-nowrap">
                   {i.vencimento ? formatDate(i.vencimento) : "-"}
-                  <span className="block text-[10px] text-red-600">{i.diasAtraso} dias</span>
+                  {i.diasAtraso > 0 && <span className="block text-[10px] text-red-600">{i.diasAtraso} dias</span>}
                 </td>
                 <td>
                   <Link href={`/financeiro/lancamentos/${i.id}`} className="font-medium hover:underline">

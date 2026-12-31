@@ -1,8 +1,7 @@
-import type { Papel } from "@/lib/permissoes";
 import { STATUS_OS_LABEL } from "@/lib/format";
 import type { StatusOS } from "@/types/database";
 
-/** Transições permitidas para admin e atendente. */
+/** Próximo passo normal de cada status (vem primeiro na lista). */
 const TRANSICOES_OPERACAO: Partial<Record<StatusOS, StatusOS[]>> = {
   aberta: ["em_analise", "cancelada"],
   em_analise: ["aguardando_aprovacao", "aguardando_peca", "aprovada", "cancelada", "aberta"],
@@ -22,15 +21,6 @@ const TRANSICOES_OPERACAO: Partial<Record<StatusOS, StatusOS[]>> = {
   entregue: ["garantia"],
   garantia: ["em_analise", "concluida"],
   cancelada: ["aberta"],
-};
-
-/** Transições permitidas para técnico (campo) — conclusão e ausente só via check-out formal. */
-const TRANSICOES_TECNICO: Partial<Record<StatusOS, StatusOS[]>> = {
-  em_roteiro: ["em_execucao"],
-  em_execucao: ["aguardando_aprovacao", "aguardando_peca"],
-  aguardando_peca: ["em_execucao"],
-  aprovada: ["em_execucao", "em_roteiro"],
-  aguardando_aprovacao: ["em_roteiro"],
 };
 
 /** Transições automáticas do sistema (check-in, check-out, etc.) — não exigem papel. */
@@ -63,7 +53,7 @@ export function statusPermiteCheckin(status: StatusOS): boolean {
   return STATUS_PERMITE_CHECKIN.includes(status);
 }
 
-/** Todos os status — administrador e atendente podem corrigir para qualquer um. */
+/** Todos os status — qualquer papel da equipe pode mudar para qualquer um. */
 export const TODOS_STATUS: StatusOS[] = [
   "aberta",
   "em_analise",
@@ -79,9 +69,8 @@ export const TODOS_STATUS: StatusOS[] = [
   "cancelada",
 ];
 
-export function transicoesPermitidas(de: StatusOS, papel: Papel): StatusOS[] {
-  if (papel === "tecnico") return TRANSICOES_TECNICO[de] ?? [];
-  // Operação (admin/atendente): fluxo sugerido primeiro, depois qualquer outro (correção)
+/** Mudança manual: livre para toda a equipe (o técnico só mexe nas OS dele). Fluxo sugerido primeiro. */
+export function transicoesPermitidas(de: StatusOS): StatusOS[] {
   const sugeridas = TRANSICOES_OPERACAO[de] ?? [];
   return [...sugeridas, ...TODOS_STATUS.filter((s) => s !== de && !sugeridas.includes(s))];
 }
@@ -106,6 +95,8 @@ export function efeitosMudancaStatus(de: StatusOS, para: StatusOS, aprovado: boo
   if (de === "cancelada" && para !== "cancelada") {
     r.push(aprovado ? "Reabre a OS e a receita volta a ficar a receber (sem duplicar)." : "Reabre a OS.");
   }
+  if (fechados.includes(para) && !aprovado) r.push("Se a OS tem serviço ou peça com valor, marca o orçamento como aprovado pelo cliente.");
+  if (para === "aguardando_peca" && !aprovado) r.push("O orçamento continua sem aprovação do cliente.");
   if (para === "entregue") r.push("Marca o aparelho como devolvido ao cliente.");
   return r;
 }
@@ -113,14 +104,13 @@ export function efeitosMudancaStatus(de: StatusOS, para: StatusOS, aprovado: boo
 export function validarTransicaoStatus(
   de: StatusOS,
   para: StatusOS,
-  papel: Papel,
   opts?: { sistema?: boolean }
 ): void {
   if (de === para) return;
 
   const permitidas = opts?.sistema
     ? TRANSICOES_SISTEMA[de] ?? []
-    : transicoesPermitidas(de, papel);
+    : transicoesPermitidas(de);
 
   if (!permitidas.includes(para)) {
     const deLabel = STATUS_OS_LABEL[de] ?? de;

@@ -156,6 +156,8 @@ export async function resumoFinanceiroOsCompleto(
     Number(os.acrescimo)
   );
 
+  const soVisita = Number(os.valor_itens) <= 0 && faturamento <= 0 && Number(os.valor_visita) > 0;
+
   const { data: receita } = await supabase
     .from("lancamentos_financeiros")
     .select("valor, valor_pago, status")
@@ -174,6 +176,16 @@ export async function resumoFinanceiroOsCompleto(
     totalCliente: totalParaExibicao(saldoCliente, faturamento, valorPago),
     valorPago,
     saldoRestante: calcSaldoAReceber({ totalCliente: saldoCliente, faturamento, valorPago }),
+    /**
+     * Tudo o que falta entrar para quitar a OS, com a visita abatida que ainda
+     * não foi paga (o saldoRestante conta com ela já recebida à parte).
+     */
+    saldoFechamento: Math.max(
+      0,
+      Math.round(((soVisita ? Number(os.valor_visita) : faturamento) - valorPago) * 100) / 100
+    ),
+    /** Sem serviço nem peça: o que se cobra é a própria visita. */
+    soVisita,
     statusReceita: receita?.status ?? null,
     visitaPaga,
     pagamentos,

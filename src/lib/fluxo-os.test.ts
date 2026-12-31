@@ -82,25 +82,21 @@ describe("statusPermiteCheckin", () => {
 
 describe("validarTransicaoStatus", () => {
   it("técnico pode ir de em_roteiro para em_execucao", () => {
-    expect(() => validarTransicaoStatus("em_roteiro", "em_execucao", "tecnico")).not.toThrow();
-  });
-
-  it("técnico não pode cancelar OS", () => {
-    expect(() => validarTransicaoStatus("em_execucao", "cancelada", "tecnico")).toThrow();
+    expect(() => validarTransicaoStatus("em_roteiro", "em_execucao")).not.toThrow();
   });
 
   it("sistema permite check-in de aguardando_aprovacao na 1ª visita", () => {
     expect(() =>
-      validarTransicaoStatus("aguardando_aprovacao", "em_execucao", "tecnico", { sistema: true })
+      validarTransicaoStatus("aguardando_aprovacao", "em_execucao", { sistema: true })
     ).not.toThrow();
   });
 
   it("sistema permite marcar OS original em garantia ao abrir retorno", () => {
     expect(() =>
-      validarTransicaoStatus("concluida", "garantia", "admin", { sistema: true })
+      validarTransicaoStatus("concluida", "garantia", { sistema: true })
     ).not.toThrow();
     expect(() =>
-      validarTransicaoStatus("entregue", "garantia", "admin", { sistema: true })
+      validarTransicaoStatus("entregue", "garantia", { sistema: true })
     ).not.toThrow();
   });
 });
@@ -201,12 +197,6 @@ describe("calcValorAprovadoOs", () => {
   });
 });
 
-describe("transições técnico", () => {
-  it("não permite concluir ou cliente ausente pelo dropdown", () => {
-    expect(transicoesPermitidas("em_execucao", "tecnico")).not.toContain("concluida");
-    expect(transicoesPermitidas("em_execucao", "tecnico")).not.toContain("cliente_ausente");
-  });
-});
 
 describe("os-acesso", () => {
   it("valida atribuição por tecnico_id", async () => {
