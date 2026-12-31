@@ -80,10 +80,12 @@ export async function transicionarStatusOs(supabase: Db, opts: TransicaoOsOpts) 
 
   const update: UpdateDe<"ordens_servico"> = { status: opts.status, ...opts.extras };
 
-  if (opts.status === "concluida") update.data_conclusao = new Date().toISOString();
+  // Já fechada (ou original em garantia): mantém a data, para o serviço não trocar de mês no faturamento
+  const manterConclusao = Boolean(osAntes.data_conclusao) && (FECHADOS.includes(de) || de === "garantia");
+  if (opts.status === "concluida" && !manterConclusao) update.data_conclusao = new Date().toISOString();
   if (opts.status === "entregue") {
     update.data_entrega = new Date().toISOString();
-    if (fechando || !osAntes.data_conclusao) {
+    if (!manterConclusao) {
       update.data_conclusao = new Date().toISOString();
     }
     const local = osAntes.local_equipamento;

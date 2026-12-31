@@ -202,7 +202,7 @@ export function montarPendencias(e: {
         telefone: r.clientes?.telefone ?? null,
         acao: { tipo: "cobrar", descricao: r.descricao, valor: saldo, vencimento: r.data_vencimento },
       })),
-      verTodas: receber.length > MAX_ITENS ? "/financeiro?tipo=receita&status=pendente" : undefined,
+      verTodas: "/financeiro/pendencias",
     });
   }
 
