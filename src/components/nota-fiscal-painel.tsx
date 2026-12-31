@@ -6,6 +6,7 @@ import { FileText, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/toast";
 import { useAction } from "@/components/use-action";
+import { BaixarNotaPdf } from "@/components/baixar-nota-pdf";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { ActionResult } from "@/lib/action-result";
 import type { NotaFiscal } from "@/types/database";
@@ -14,7 +15,7 @@ import { cancelarNotaOs, conferirNotaOs, emitirNotaOs } from "@/app/(app)/ordens
 type Nota = Pick<
   NotaFiscal,
   "id" | "ambiente" | "status" | "valor" | "numero_nfse" | "chave_acesso" | "motivo" | "competencia"
-> & { link: string | null; whatsapp: string | null };
+> & { whatsapp: string | null };
 
 type Resultado = ActionResult<{ status: NotaFiscal["status"]; mensagem: string }>;
 
@@ -93,11 +94,7 @@ export function NotaFiscalPainel(p: {
                     Conferir
                   </button>
                 )}
-                {n.link && (
-                  <a className="btn-secondary" href={n.link} target="_blank" rel="noopener noreferrer">
-                    Ver nota
-                  </a>
-                )}
+                {n.chave_acesso && <BaixarNotaPdf id={n.id} numero={n.numero_nfse} teste={n.ambiente === "homologacao"} />}
                 {n.whatsapp && (
                   <a className="btn-secondary" href={n.whatsapp} target="_blank" rel="noopener noreferrer">
                     Enviar por WhatsApp
