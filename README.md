@@ -76,14 +76,14 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 
 ### Início (`/inicio`)
 - Tela de abertura de todos os logins, no celular e no computador.
-- **Visitas de hoje:** a próxima em destaque, com rota e iniciar ou encerrar visita. O técnico vê as dele.
+- **Visitas de hoje:** a próxima em destaque, com rota no Waze e iniciar ou encerrar visita. O técnico vê as dele.
 - **Precisa de você:** visitas sem encerrar ou para remarcar, orçamentos parados e valores a receber (este só para admin e atendente).
 - Atalhos: nova OS, despesa e ler etiqueta.
 
 ### No celular
 - Menu fixo embaixo: Início, Agenda, Ordens, Clientes e Mais (abre o menu completo).
 - **Ordens** em cartões, com busca no topo.
-- **Tela da OS:** ligar, mensagem e rota; situação atual com o próximo passo em um botão; "Mudar situação" para trocar o status à mão; abas Orçamento, Fotos, Pagamento e Histórico. No computador a tela da OS continua em colunas.
+- **Tela da OS:** ligar, mensagem e rota no Waze; situação atual com o próximo passo em um botão; "Mudar situação" para trocar o status à mão; abas Orçamento, Fotos, Pagamento e Histórico. No computador a tela da OS continua em colunas.
 
 ### Campo (técnicos e admin)
 

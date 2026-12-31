@@ -33,7 +33,7 @@ export async function CampoTecnico({ profile }: { profile: Profile }) {
   ] = await Promise.all([
     supabase
       .from("agendamentos")
-      .select("*, clientes(nome, telefone), ordens_servico(numero, valor_itens, valor_visita, abater_visita, desconto, acrescimo, motivo_atendimento, aprovado, tipo_atendimento)")
+      .select("*, clientes(nome, telefone, complemento), ordens_servico(numero, valor_itens, valor_visita, abater_visita, desconto, acrescimo, motivo_atendimento, aprovado, tipo_atendimento)")
       .eq("data", hoje)
       .or(`tecnico_id.eq.${profile.id},tecnico.ilike.%${tecnico}%`)
       .neq("status", "cancelado")
