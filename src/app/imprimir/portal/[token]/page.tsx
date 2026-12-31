@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { carregarEnderecoPortal } from "@/lib/portal-endereco";
 import { PrintButton } from "@/components/print-button";
+import { carregarPagamentoPortal } from "@/lib/portal-pagamento";
 import { OsViaPrint, type OsViaPrintData } from "@/components/os-via-print";
 
 export const dynamic = "force-dynamic";
@@ -38,6 +39,14 @@ export default async function ImprimirPortalOsPage({
   }[];
 
   const equips = (os.equipamentos || []) as OsViaPrintData["equips"];
+  const pagamento = await carregarPagamentoPortal(token, {
+    status: String(os.status),
+    valor_itens: Number(os.valor_itens),
+    valor_visita: Number(os.valor_visita),
+    abater_visita: Boolean(os.abater_visita),
+    desconto: Number(os.desconto),
+    acrescimo: Number(os.acrescimo),
+  });
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "");
   const publicUrl = siteUrl ? `${siteUrl}/os/${token}` : "";
 
@@ -94,6 +103,7 @@ export default async function ImprimirPortalOsPage({
           via="Via do Cliente"
           layout="pagina-inteira"
           showGoogleQr
+          pagamento={pagamento}
         />
       </div>
     </>
