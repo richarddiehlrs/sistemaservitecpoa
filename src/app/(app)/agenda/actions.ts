@@ -5,17 +5,20 @@ import { createClient } from "@/lib/supabase/server";
 import { requirePermissao } from "@/lib/auth-guard";
 import { nomeTecnico } from "@/lib/permissoes";
 import { horarioTurno } from "@/lib/turnos";
-import { hojeYmdLocal, parseNumForm } from "@/lib/format";
+import { formatCurrency, hojeYmdLocal, parseNumForm } from "@/lib/format";
 import { transicionarStatusOs } from "@/lib/transicao-os";
-import { statusPosCheckout, type CheckoutResultado } from "@/lib/transicao-status";
-import { calcValorTotalCliente } from "@/lib/os-valores";
+import { OBS_CHECKOUT_SERVICO, statusPosCheckout, type CheckoutResultado } from "@/lib/transicao-status";
+import { saldoNoCheckout, visitaPendenteDePagamento } from "@/lib/os-valores";
+import { valorPagoPorOs } from "@/lib/os-pagamentos";
 import {
+  criarReceitaPendenteOs,
+  garantirReceitaRetornoGarantia,
   registrarPagamentoReceitaOsCheckout,
   registrarReceitaVisitaCheckout,
 } from "@/lib/os-financeiro";
 import { isRetornoGarantia } from "@/lib/os-garantia";
 import { sincronizarAgendamentoOs } from "@/lib/agenda-os";
-import { requererReaprovacaoSeValoresMudaram } from "@/lib/aprovacao-os";
+import { executarAprovacaoOs } from "@/lib/aprovacao-os";
 import { notificarWhatsAppClienteSugerido } from "@/lib/notificacoes";
 import { salvarPosicaoTecnico } from "@/lib/posicao-tecnico";
 import {
@@ -417,217 +420,191 @@ async function checkoutAgendamentoImpl(id: string, formData?: FormData) {
     checkout_lng: lng,
   };
 
+  // O dinheiro que não entrar depois de o status mudar vira aviso no fim, sem travar a visita
+  let avisoPagamento: string | null = null;
+
   if (ag.os_id) {
-    const resultado = (String(formData?.get("resultado") || "visita") as CheckoutResultado);
+    const resultado = String(formData?.get("resultado") || "visita") as CheckoutResultado;
     const visitaCobrada = formData?.get("visita_cobrada") === "on";
+    const aprovouNoLocal = formData?.get("cliente_aprovou") === "on";
+    const clientePagou = formData?.get("cliente_pagou_agora") === "on";
 
     const { data: os } = await supabase
       .from("ordens_servico")
       .select(
-        "status, aprovado, tipo_atendimento, valor_visita, valor_itens, abater_visita, desconto, acrescimo, custo_total, cliente_id, numero, tecnico, tecnico_id, data_previsao, turno, valor_aprovado, forma_pagamento, clientes(nome)"
+        "status, aprovado, tipo_atendimento, valor_visita, valor_itens, abater_visita, desconto, acrescimo, forma_pagamento, motivo_atendimento"
       )
       .eq("id", ag.os_id)
       .single();
+    if (!os) throw new Error("Ordem de serviço vinculada não encontrada.");
 
-    if (os) {
-      let statusOs = os.status as string;
+    // ---------- Conferir tudo antes de gravar ----------
+    const retorno = isRetornoGarantia(os);
+    const jaAprovada = Boolean(os.aprovado);
+    const temOrcamento = Number(os.valor_itens) > 0;
+    const pagoAntes = (await valorPagoPorOs(supabase, [ag.os_id])).get(ag.os_id) ?? 0;
+    const visitaPendente = visitaPendenteDePagamento(Number(os.valor_visita), pagoAntes);
+    const visitaPaga = Number(os.valor_visita) > 0 && (!visitaPendente || visitaCobrada);
+    const previsto = saldoNoCheckout(os, {
+      aprovado: jaAprovada,
+      valorPago: pagoAntes,
+      visitaPagaAgora: visitaCobrada,
+    });
+    const aprovadaAoFim = jaAprovada || (aprovouNoLocal && temOrcamento);
 
-      if (statusOs !== "em_execucao") {
-        const visitaAtiva = ag.status === "em_atendimento";
-        if (
-          ["em_roteiro", "aprovada", "aguardando_peca"].includes(statusOs) ||
-          (statusOs === "aguardando_aprovacao" && visitaAtiva)
-        ) {
-          await transicionarStatusOs(supabase, {
-            osId: ag.os_id,
-            status: "em_execucao",
-            observacao: "Sincronizado automaticamente no check-out",
-            origem: "check-out",
-            sistema: true,
-            papel: profile.papel,
-          });
-          statusOs = "em_execucao";
-        } else {
+    if (
+      resultado === "servico_concluido" &&
+      os.tipo_atendimento === "domicilio" &&
+      !jaAprovada &&
+      !temOrcamento &&
+      !visitaPaga
+    ) {
+      throw new Error(
+        "Esta OS ainda não tem serviço nem peça com valor. Edite a OS e coloque os valores antes de finalizar, ou escolha \"Só avaliação\"."
+      );
+    }
+
+    let valorPagamento = 0;
+    if (clientePagou) {
+      const informado = Math.round(parseNumForm(formData?.get("valor_recebido") ?? null) * 100) / 100;
+      if (retorno) {
+        if (informado <= 0) throw new Error("Informe o valor que o cliente pagou.");
+        valorPagamento = informado;
+      } else {
+        if (!aprovadaAoFim) {
+          throw new Error("Para registrar o pagamento do serviço, marque que o cliente aprovou o orçamento.");
+        }
+        valorPagamento = informado > 0 ? informado : previsto.saldo;
+        if (valorPagamento > previsto.saldo + 0.004) {
           throw new Error(
-            "A ordem não está em execução. Faça check-in na visita antes do check-out."
+            `O valor recebido passa do que falta pagar (${formatCurrency(previsto.saldo)}). Confira o valor e tente de novo.`
           );
         }
       }
+    }
 
-      if (visitaCobrada && Number(os.valor_visita) > 0) {
-        if (!os.abater_visita) {
-          const novoTotal = calcValorTotalCliente(
-            Number(os.valor_itens),
-            Number(os.valor_visita),
-            true,
-            Number(os.desconto),
-            Number(os.acrescimo)
-          );
-          const { error: updVisita } = await supabase
-            .from("ordens_servico")
-            .update({ abater_visita: true, valor_total: novoTotal })
-            .eq("id", ag.os_id);
-          assertSupabaseOk(updVisita, "Não foi possível registrar visita paga");
+    // ---------- Gravar ----------
+    if (os.status !== "em_execucao") {
+      if (!["em_roteiro", "aprovada", "aguardando_peca", "aguardando_aprovacao"].includes(os.status)) {
+        throw new Error("A ordem não está em execução. Faça check-in na visita antes do check-out.");
+      }
+      await transicionarStatusOs(supabase, {
+        osId: ag.os_id,
+        status: "em_execucao",
+        observacao: "Sincronizado automaticamente no check-out",
+        origem: "check-out",
+        sistema: true,
+        papel: profile.papel,
+      });
+    }
 
-          if (os.aprovado) {
-            await requererReaprovacaoSeValoresMudaram(
-              supabase,
-              ag.os_id,
-              {
-                aprovado: true,
-                valor_aprovado: os.valor_aprovado,
-                status: os.status,
-                valor_itens: Number(os.valor_itens),
-                valor_visita: Number(os.valor_visita),
-                abater_visita: false,
-                desconto: Number(os.desconto),
-                acrescimo: Number(os.acrescimo),
-              },
-              novoTotal
-            );
-          }
-        }
+    // Orçamento aprovado não muda de valor aqui: a visita paga só reduz o saldo
+    if (previsto.abaterVisita !== Boolean(os.abater_visita)) {
+      const { error: updVisita } = await supabase
+        .from("ordens_servico")
+        .update({ abater_visita: previsto.abaterVisita, valor_total: previsto.totalCliente })
+        .eq("id", ag.os_id);
+      assertSupabaseOk(updVisita, "Não foi possível atualizar o valor da visita");
+    }
 
-        const financeVisitaOk = await registrarReceitaVisitaCheckout(
+    // Aprovada pelo portal ainda não tem receita: criar com o valor cheio antes de receber
+    if (jaAprovada && !retorno && (visitaCobrada || clientePagou)) {
+      await criarReceitaPendenteOs(supabase, ag.os_id);
+    }
+
+    if (visitaCobrada && visitaPendente) {
+      const financeVisitaOk = await registrarReceitaVisitaCheckout(
+        supabase,
+        ag.os_id,
+        Number(os.valor_visita),
+        os.forma_pagamento
+      );
+      if (!financeVisitaOk) {
+        throw new Error("Não foi possível registrar a visita paga no financeiro.");
+      }
+    }
+
+    if (aprovouNoLocal && !jaAprovada && temOrcamento) {
+      const aprovacao = await executarAprovacaoOs(supabase, {
+        osId: ag.os_id,
+        origem: "no local, no check-out",
+      });
+      if (!aprovacao.ok) throw new Error(aprovacao.erro);
+    }
+
+    const proximo = statusPosCheckout(
+      {
+        status: "em_execucao",
+        aprovado: aprovadaAoFim,
+        tipo_atendimento: os.tipo_atendimento ?? "domicilio",
+        temOrcamento,
+        visitaPaga,
+        retornoAgendado:
+          formData?.get("agendar_retorno") === "on" && Boolean(str(formData?.get("retorno_data"))),
+      },
+      resultado
+    );
+
+    const obsVisita = visitaPaga
+      ? " — visita paga"
+      : Number(os.valor_visita) > 0
+        ? " — visita ainda não paga"
+        : "";
+    const obsCheckout =
+      resultado === "visita"
+        ? `Check-out: só avaliação${obsVisita}`
+        : resultado === "aguardando_peca"
+          ? proximo === "aguardando_peca"
+            ? "Check-out: aguardando peça"
+            : "Check-out: diagnóstico — peça necessária, aguardando aprovação do orçamento"
+          : resultado === "coletado_oficina"
+            ? "Check-out: aparelho coletado para a oficina"
+            : OBS_CHECKOUT_SERVICO;
+
+    if (proximo) {
+      await transicionarStatusOs(supabase, {
+        osId: ag.os_id,
+        status: proximo,
+        observacao: obsCheckout,
+        origem: "check-out",
+        sistema: true,
+        papel: profile.papel,
+      });
+    }
+
+    // Coleta: linha do tempo + aparelho na oficina (entra no painel da oficina)
+    if (resultado === "coletado_oficina") {
+      const { aplicarEtapaOs } = await import("@/lib/etapas-os-servidor");
+      await aplicarEtapaOs(supabase, {
+        osId: ag.os_id,
+        etapa: "coletado_oficina",
+        observacao: str(formData?.get("obs_coleta")),
+        origem: "check-out",
+        ignorarValidacao: true,
+      });
+    }
+
+    if (valorPagamento > 0) {
+      try {
+        if (retorno) await garantirReceitaRetornoGarantia(supabase, ag.os_id, valorPagamento);
+        const [tipoPagamento, obsPagamento] = retorno
+          ? (["parcial", "Pagamento no retorno em garantia"] as const)
+          : proximo === "concluida"
+            ? (["saldo", "Pagamento recebido no check-out — serviço concluído"] as const)
+            : proximo === "aguardando_peca"
+              ? (["sinal", "Pagamento recebido no pedido de peça"] as const)
+              : (["sinal", "Entrada / sinal recebido no check-out"] as const);
+        await registrarPagamentoReceitaOsCheckout(
           supabase,
           ag.os_id,
-          Number(os.valor_visita),
-          os.forma_pagamento
+          valorPagamento,
+          str(formData?.get("forma_pagamento")) || os.forma_pagamento,
+          obsPagamento,
+          tipoPagamento
         );
-        if (!financeVisitaOk) {
-          throw new Error("Não foi possível registrar a visita paga no financeiro.");
-        }
-      } else if (
-        !visitaCobrada &&
-        Number(os.valor_visita) > 0 &&
-        os.abater_visita &&
-        Number(os.valor_itens) > 0
-      ) {
-        const novoTotal = calcValorTotalCliente(
-          Number(os.valor_itens),
-          Number(os.valor_visita),
-          false,
-          Number(os.desconto),
-          Number(os.acrescimo)
-        );
-        const { error: updIncluir } = await supabase
-          .from("ordens_servico")
-          .update({ abater_visita: false, valor_total: novoTotal })
-          .eq("id", ag.os_id);
-        assertSupabaseOk(updIncluir, "Não foi possível atualizar valor da visita");
-      }
-
-      const { data: osAtual } = await supabase
-        .from("ordens_servico")
-        .select("status, aprovado, tipo_atendimento")
-        .eq("id", ag.os_id)
-        .single();
-
-      const proximo = statusPosCheckout(
-        {
-          status: osAtual?.status ?? os.status,
-          aprovado: Boolean(osAtual?.aprovado ?? os.aprovado),
-          tipo_atendimento: osAtual?.tipo_atendimento ?? os.tipo_atendimento ?? "domicilio",
-        },
-        resultado
-      );
-
-      const obsCheckout =
-        resultado === "visita"
-          ? visitaCobrada
-            ? "Check-out: visita/diagnóstico — visita paga (abatida do reparo)"
-            : "Check-out: visita/diagnóstico — visita será cobrada junto no final"
-          : resultado === "aguardando_peca"
-            ? proximo === "aguardando_peca"
-              ? "Check-out: aguardando peça (fornecedor)"
-              : "Check-out: diagnóstico — peça necessária, aguardando aprovação do orçamento"
-            : resultado === "coletado_oficina"
-              ? "Check-out: aparelho coletado para a oficina"
-              : "Check-out: serviço executado nesta visita";
-
-      const clientePagou = formData?.get("cliente_pagou_agora") === "on";
-      const formaCheckout = str(formData?.get("forma_pagamento")) || os.forma_pagamento;
-      const tipoPagamentoRaw = String(formData?.get("tipo_pagamento") || "saldo");
-      const tipoPagamento = (["sinal", "saldo", "parcial", "outro"].includes(tipoPagamentoRaw)
-        ? tipoPagamentoRaw
-        : "saldo") as "sinal" | "saldo" | "parcial" | "outro";
-
-      if (proximo) {
-        await transicionarStatusOs(supabase, {
-          osId: ag.os_id,
-          status: proximo,
-          observacao: obsCheckout,
-          origem: "check-out",
-          sistema: true,
-          papel: profile.papel,
-        });
-      }
-
-      // Coleta: linha do tempo + aparelho na oficina (entra no painel da oficina)
-      if (resultado === "coletado_oficina") {
-        const { aplicarEtapaOs } = await import("@/lib/etapas-os-servidor");
-        await aplicarEtapaOs(supabase, {
-          osId: ag.os_id,
-          etapa: "coletado_oficina",
-          observacao: str(formData?.get("obs_coleta")),
-          origem: "check-out",
-          ignorarValidacao: true,
-        });
-      }
-
-      if (clientePagou) {
-        const { data: osFinPag } = await supabase
-          .from("ordens_servico")
-          .select("motivo_atendimento, forma_pagamento, valor_itens, valor_visita, abater_visita, desconto, acrescimo, aprovado")
-          .eq("id", ag.os_id)
-          .single();
-
-        if (
-          osFinPag &&
-          (proximo === "concluida" || proximo === "aguardando_peca" || osFinPag.aprovado)
-        ) {
-          if (osFinPag.aprovado) {
-            const { garantirReceitaOs } = await import("@/lib/os-pagamentos");
-            await garantirReceitaOs(supabase, ag.os_id);
-          }
-
-          const saldoCliente = calcValorTotalCliente(
-            Number(osFinPag.valor_itens),
-            Number(osFinPag.valor_visita),
-            osFinPag.abater_visita,
-            Number(osFinPag.desconto),
-            Number(osFinPag.acrescimo)
-          );
-
-          const informado = parseNumForm(formData?.get("valor_recebido") ?? null);
-          const valorPagamento =
-            informado > 0 ? Math.round(informado * 100) / 100 : saldoCliente;
-
-          if (valorPagamento > 0) {
-            const obsPag = isRetornoGarantia(osFinPag)
-              ? "Pagamento no retorno em garantia"
-              : proximo === "concluida"
-                ? "Pagamento recebido no check-out — serviço concluído"
-                : proximo === "aguardando_peca"
-                  ? "Pagamento recebido no pedido de peça"
-                  : tipoPagamento === "sinal"
-                    ? "Entrada / sinal recebido no check-out"
-                    : "Pagamento parcial recebido no check-out";
-
-            await registrarPagamentoReceitaOsCheckout(
-              supabase,
-              ag.os_id,
-              valorPagamento,
-              formaCheckout ?? osFinPag.forma_pagamento ?? os.forma_pagamento,
-              obsPag,
-              proximo === "concluida"
-                ? "saldo"
-                : proximo === "aguardando_peca"
-                  ? "sinal"
-                  : tipoPagamento
-            );
-          }
-        }
+      } catch (err) {
+        console.error("[check-out] Pagamento não registrado:", err);
+        avisoPagamento = `A visita foi finalizada, mas o pagamento de ${formatCurrency(valorPagamento)} não foi gravado. Abra a OS e registre em Financeiro. Não precisa refazer o check-out.`;
       }
     }
   }
@@ -729,6 +706,8 @@ async function checkoutAgendamentoImpl(id: string, formData?: FormData) {
   revalidatePath("/dashboard");
   revalidatePath("/painel");
   if (ag.os_id) revalidatePath(`/ordens/${ag.os_id}`);
+
+  if (avisoPagamento) throw new Error(avisoPagamento);
 }
 
 // ===================== Wrappers seguros (ActionResult) =====================

@@ -7,6 +7,8 @@ export const STATUS_ENVIA_ORCAMENTO: StatusOS[] = [
   "em_analise",
   "em_roteiro",
   "aguardando_aprovacao",
+  // Avaliação que terminou em "precisa de peça" antes de existir orçamento
+  "aguardando_peca",
 ];
 
 /**
