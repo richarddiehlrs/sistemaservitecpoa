@@ -85,12 +85,14 @@ async function carregarAgendamento(
 
 function validarCheckinAgenda(ag: AgEstado): void {
   if (ag.status === "cancelado") throw new Error("Este agendamento foi cancelado.");
+  if (ag.status === "reagendado") throw new Error("Esta visita foi reagendada. Use a visita da nova data.");
   if (ag.status === "realizado") throw new Error("Esta visita já foi finalizada.");
   if (ag.checkin_at) throw new Error("Check-in já registrado nesta visita.");
 }
 
 function validarCheckoutAgenda(ag: AgEstado): void {
   if (ag.status === "cancelado") throw new Error("Este agendamento foi cancelado.");
+  if (ag.status === "reagendado") throw new Error("Esta visita foi reagendada. Use a visita da nova data.");
   if (ag.status === "realizado") throw new Error("Esta visita já foi finalizada.");
   if (!ag.checkin_at) throw new Error("Faça o check-in antes do check-out.");
   if (ag.checkout_at) throw new Error("Check-out já registrado nesta visita.");

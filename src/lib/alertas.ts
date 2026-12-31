@@ -7,6 +7,12 @@ export const STATUS_OS_ATRASO = STATUS_OS_ABERTAS.filter((s) => s !== "cliente_a
 /** Agenda: ainda não finalizada no dia. */
 export const STATUS_AGENDA_PENDENTE = ["agendado", "confirmado", "em_atendimento"] as const;
 
+/**
+ * Visitas que não valem mais: ficam só como histórico. A reagendada foi
+ * substituída por outra visita na nova data. Formato do filtro `.not("status", "in", ...)`.
+ */
+export const FILTRO_AGENDA_SEM_EFEITO = "(cancelado,reagendado)";
+
 /** Aviso de vencimento financeiro (dias à frente). */
 export const DIAS_AVISO_FINANCEIRO = 3;
 

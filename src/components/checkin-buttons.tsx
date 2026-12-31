@@ -29,7 +29,7 @@ export function CheckinButtons({
   const router = useRouter();
   const toast = useToast();
 
-  if (agendamento.status === "cancelado" || agendamento.status === "realizado") return null;
+  if (["cancelado", "realizado", "reagendado"].includes(agendamento.status)) return null;
 
   const podeCheckin = !agendamento.checkin_at;
   const podeCheckout = !!agendamento.checkin_at && !agendamento.checkout_at;

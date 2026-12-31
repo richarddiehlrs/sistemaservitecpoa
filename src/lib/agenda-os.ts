@@ -1,5 +1,6 @@
 import type { createClient } from "@/lib/supabase/server";
 import { horarioTurno } from "@/lib/turnos";
+import { FILTRO_AGENDA_SEM_EFEITO, STATUS_AGENDA_PENDENTE } from "@/lib/alertas";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -51,7 +52,7 @@ export async function sincronizarAgendamentoOs(
     .from("agendamentos")
     .select("id, status, data, turno")
     .eq("os_id", opts.osId)
-    .neq("status", "cancelado")
+    .not("status", "in", FILTRO_AGENDA_SEM_EFEITO)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -132,7 +133,7 @@ export async function sincronizarAgendaStatusOs(
       .from("agendamentos")
       .update({ status: "cancelado" })
       .eq("os_id", osId)
-      .neq("status", "realizado");
+      .in("status", [...STATUS_AGENDA_PENDENTE]);
   }
   if (statusOs === "em_execucao") {
     await supabase
