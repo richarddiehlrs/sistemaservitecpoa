@@ -39,7 +39,7 @@ import { carregarEquipamentosOs, textoEquipamentos } from "@/lib/os-equipamentos
 import { calcValorTotalCliente } from "@/lib/os-valores";
 import { dataFimGarantiaOs, isRetornoGarantia, podeAbrirRetornoGarantia } from "@/lib/os-garantia";
 import { AbrirRetornoGarantia } from "@/components/abrir-retorno-garantia";
-import { podeAprovarOrcamentoPortal } from "@/lib/portal-aprovacao";
+import { podeAprovarOrcamentoEquipe } from "@/lib/portal-aprovacao";
 import { OrcamentoResumoCliente } from "@/components/orcamento-resumo-cliente";
 import { saldoEmAberto, valorDevido } from "@/lib/financeiro";
 import { calcLucroOs } from "@/lib/metricas-financeiras";
@@ -152,7 +152,7 @@ export default async function OrdemDetalhePage({
     ehTecnico &&
     !["cliente_ausente", "cancelada", "entregue", "concluida"].includes(os.status);
 
-  const podeAprovarOrcamento = podeAprovarOrcamentoPortal({
+  const podeAprovarOrcamento = podeAprovarOrcamentoEquipe({
     aprovado: Boolean(os.aprovado),
     status: os.status,
     valorTotal,
@@ -231,7 +231,7 @@ export default async function OrdemDetalhePage({
               </Link>
             </>
           )}
-          . Custo registrado como prejuízo; informe o pagamento do cliente ao concluir no check-out ou no financeiro.
+          . Custo registrado como prejuízo; informe o pagamento do cliente no check-out ou no quadro Financeiro desta OS.
         </div>
       )}
       <PageHeader
@@ -659,12 +659,15 @@ export default async function OrdemDetalhePage({
               mostrarConta={podeFinanceiro}
             />
 
-            {!retornoGarantia && finResumo.saldoRestante > 0 && Boolean(os.aprovado) && (
+            {Boolean(os.aprovado) &&
+              os.status !== "cancelada" &&
+              (retornoGarantia || finResumo.saldoRestante > 0) && (
               <RegistrarPagamentoOs
                 osId={id}
                 saldoRestante={finResumo.saldoRestante}
                 percentualSinalPadrao={config.percentual_sinal_padrao}
                 aprovado={Boolean(os.aprovado)}
+                retornoGarantia={retornoGarantia}
                 action={pagamentoOsAction}
               />
             )}

@@ -93,10 +93,10 @@ Ao criar ou editar uma OS:
 1. Cliente (existente ou novo) e equipamento são vinculados.
 2. Itens (serviço/peça) definem `valor_itens` e `custo_total`.
 3. Visita técnica, desconto e acréscimo entram na fórmula de total (ver seção 5).
-4. **Domicílio:** técnico, data e turno obrigatórios → agenda criada/atualizada automaticamente (`src/lib/agenda-os.ts`).
+4. **Domicílio:** técnico, data e turno obrigatórios → agenda criada/atualizada automaticamente (`src/lib/agenda-os.ts`). Depois da primeira visita feita, a data é opcional: só abre outra visita se a data ou o turno mudar.
 5. **Oficina:** sem agenda obrigatória; após salvar, abre impressão da etiqueta QR.
 
-**Edição com financeiro já lançado:** `sincronizarFinanceiroOs` atualiza os valores da receita e do custo da OS aprovada. Se o total mudar depois da aprovação, a aprovação é desfeita e a OS volta para `aguardando_aprovacao`. A mudança é recusada se já houver pagamento parcial.
+**Edição com financeiro já lançado:** `sincronizarFinanceiroOs` atualiza os valores da receita e do custo da OS aprovada. Se o total mudar depois da aprovação, a aprovação é desfeita e a OS volta para `aguardando_aprovacao`. A mudança é recusada, sem gravar nada, se já houver pagamento parcial.
 
 OS concluída, entregue ou cancelada só pode ser editada pelo admin.
 
@@ -128,7 +128,9 @@ OS concluída, entregue ou cancelada só pode ser editada pelo admin.
 - Reativar uma OS cancelada já aprovada reaproveita a receita, sem duplicar.
 - Pedir peça sem orçamento aprovado leva a OS para `aguardando_aprovacao`.
 
-A aprovação tem caminho próprio: `executarAprovacaoOs` (`src/lib/aprovacao-os.ts`) no ERP e a função `portal_aprovar_orcamento` no portal.
+A aprovação tem caminho próprio: `executarAprovacaoOs` (`src/lib/aprovacao-os.ts`) no ERP e a função `portal_aprovar_orcamento` no portal. A equipe também aprova com a visita marcada ou em andamento; o portal, não.
+
+**Serviço feito antes da aprovação:** se o check-out foi "Serviço concluído" e só faltava o cliente aprovar, a aprovação conclui a OS e gera a receita (`concluirServicoJaExecutado`). No portal, isso depende da variável `SUPABASE_SERVICE_ROLE_KEY`.
 
 ### 3.4 Cliente ausente
 
@@ -152,7 +154,8 @@ Fluxo integrado (não reutiliza a mesma linha financeira do serviço original):
 2. Cria **nova OS** com `motivo_atendimento = retorno_garantia` e `os_origem_id` apontando para a original.
 3. Original vai para status `garantia`; retorno entra na agenda (domicílio) com prioridade alta.
 4. **Sem receita automática** na aprovação — custo de peças vira despesa `Custo retorno garantia`.
-5. **Pagamento do cliente é manual** no check-out (“Cliente pagou nesta visita”) ou no financeiro.
+5. **Pagamento do cliente é manual** no check-out ou no quadro Financeiro da OS do retorno. Só então a receita é criada, no valor informado.
+   A OS original (status `garantia`) não aceita mais etapas: o andamento fica na OS do retorno. Retorno de oficina já entra como `aprovada`, no painel da oficina.
 6. **Prejuízo** = custo do retorno − valor recebido (card no Financeiro e tabela em Relatórios).
 
 Alertas: Dashboard lista OS com garantia expirando em até 15 dias (`DIAS_AVISO_GARANTIA`).
@@ -270,6 +273,8 @@ Usada em: formulário da OS, detalhe, portal, impressão e lançamentos.
 | **Retorno em garantia** concluído | RPC `sincronizar_financeiro_retorno_garantia` — só custo; receita é manual |
 | **Editar OS** aprovada | Atualiza os valores dos títulos (seção 3.2) |
 | **Cancelar OS** | Cancela os lançamentos da OS sem pagamento. Despesas de campo ficam |
+
+> **Saldo do cliente** (`calcSaldoAReceber`): o menor entre o total do cliente e (faturamento − tudo o que já foi pago), nunca abaixo de zero. Assim a visita paga não é descontada duas vezes.
 
 > **Título e resultado são coisas diferentes.** A receita pode existir como "a receber" antes da conclusão, mas só entra no faturamento, na DRE e na meta quando o serviço é **concluído** (seção 5.5).
 
@@ -409,14 +414,22 @@ Se o usuário negar a localização, o check-in e o check-out seguem sem GPS. O 
 
 **Resultado do check-out em OS de domicílio:**
 
-| Resultado | Com orçamento aprovado | Sem aprovação |
-|-----------|------------------------|---------------|
-| Visita/diagnóstico | `aprovada` | `aguardando_aprovacao` |
-| Serviço concluído | `concluida` | `aguardando_aprovacao` |
-| Aguardando peça | `aguardando_peca` | `aguardando_aprovacao` |
-| Coletado para a oficina | `aprovada` | `em_analise` |
+| Resultado | Com orçamento aprovado | Com itens, sem aprovação | Sem itens |
+|-----------|------------------------|--------------------------|-----------|
+| Serviço concluído | `concluida` | `aguardando_aprovacao` (conclui sozinha ao aprovar) | `concluida` se a visita foi paga; senão é recusado |
+| Só avaliação | `aprovada` | `aguardando_aprovacao` | `em_analise`, ou `em_roteiro` se o retorno foi marcado |
+| Precisa de peça | `aguardando_peca` | `aguardando_aprovacao` | `aguardando_peca` |
+| Levei para a oficina | `aprovada` | `em_analise` | `em_analise` |
 
-No check-out o técnico também pode registrar a visita paga, o sinal ou o saldo. Nos resultados visita e aguardando peça, pode agendar o retorno; sem data de retorno, a OS fica sem visita marcada.
+Nenhum resultado vem marcado. Na mesma tela:
+
+- **O cliente aprovou o orçamento aqui no local** aprova antes de aplicar o resultado, então vale a coluna "aprovado".
+- **O cliente pagou a visita?** aparece se a visita ainda não consta como paga. Orçamento já aprovado não muda de valor: a visita paga só reduz o saldo. Sem aprovação, visita paga abate do reparo e visita não paga soma.
+- **Pagamento** do saldo, todo ou parte. Exige orçamento aprovado e não pode passar do saldo.
+
+Tudo é conferido antes de gravar. Se só o pagamento falhar no fim, a visita fica finalizada e aparece um aviso para registrar o valor na OS.
+
+Em "Só avaliação" e "Precisa de peça" dá para agendar o retorno; sem data de retorno, a OS fica sem visita marcada.
 
 ### 6.3 Campo (`/campo`)
 

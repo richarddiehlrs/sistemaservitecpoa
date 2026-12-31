@@ -12,13 +12,19 @@ import {
   resolverEquipamentosOs,
   salvarVinculosEquipamentosOs,
 } from "@/lib/os-equipamentos";
-import { executarAprovacaoOs, requererReaprovacaoSeValoresMudaram } from "@/lib/aprovacao-os";
+import {
+  executarAprovacaoOs,
+  orcamentoAprovadoMudou,
+  requererReaprovacaoSeValoresMudaram,
+} from "@/lib/aprovacao-os";
 import {
   calcTotaisOs,
   deveEnviarAguardandoAprovacao,
   resolverAbaterVisita,
 } from "@/lib/orcamento-os";
 import {
+  assertSemPagamentoParcialOs,
+  garantirReceitaRetornoGarantia,
   sincronizarFinanceiroOs,
   temLancamentoAtivoOs,
   registrarPagamentoReceitaOsCheckout,
@@ -326,14 +332,10 @@ async function atualizarOrdemImpl(id: string, formData: FormData) {
   const dataVisita = str(formData.get("data_previsao"));
   const turno = str(formData.get("turno"));
 
-  if (tipo === "domicilio" && !dataVisita) {
-    throw new Error("Informe a data da visita — ela entra automaticamente na agenda do técnico.");
-  }
-
   const { data: osAtual } = await supabase
     .from("ordens_servico")
     .select(
-      "numero, cliente_id, tecnico_id, tecnico, status, aprovado, valor_aprovado, valor_itens, valor_visita, abater_visita, desconto, acrescimo"
+      "numero, cliente_id, tecnico_id, tecnico, status, aprovado, valor_aprovado, valor_itens, valor_visita, abater_visita, desconto, acrescimo, data_previsao, turno"
     )
     .eq("id", id)
     .single();
@@ -350,6 +352,29 @@ async function atualizarOrdemImpl(id: string, formData: FormData) {
 
   if (osAtual) {
     assertOsAtribuida(profile, osAtual);
+  }
+
+  if (tipo === "domicilio" && !dataVisita) {
+    // Depois da primeira visita a data é opcional: só preenche quem quer marcar outra
+    const { count } = await supabase
+      .from("agendamentos")
+      .select("id", { count: "exact", head: true })
+      .eq("os_id", id)
+      .eq("status", "realizado");
+    if (!count) {
+      throw new Error("Informe a data da visita — ela entra automaticamente na agenda do técnico.");
+    }
+  }
+
+  // Conferir antes de gravar: se o valor não pode mudar, nada é salvo
+  if (
+    osAtual &&
+    orcamentoAprovadoMudou(
+      { ...osAtual, aprovado: Boolean(osAtual.aprovado) },
+      total
+    )
+  ) {
+    await assertSemPagamentoParcialOs(supabase, id);
   }
 
   const { error } = await supabase
@@ -391,6 +416,9 @@ async function atualizarOrdemImpl(id: string, formData: FormData) {
         turno: turno || "dia",
         tecnico,
         tecnico_id,
+        novaVisitaSeRealizada:
+          dataVisita !== osAtual.data_previsao ||
+          (osAtual.turno != null && (turno || "dia") !== osAtual.turno),
       });
     } else if (tipo === "oficina") {
       await supabase.from("agendamentos").delete().eq("os_id", id);
@@ -938,9 +966,11 @@ async function abrirRetornoGarantiaImpl(osOrigemId: string, formData: FormData) 
       cliente_id: origem.cliente_id,
       equipamento_id: origem.equipamento_id,
       tipo_atendimento: origem.tipo_atendimento,
+      local_equipamento: origem.tipo_atendimento === "oficina" ? "oficina" : "cliente",
       motivo_atendimento: "retorno_garantia",
       os_origem_id: origem.id,
-      status: origem.tipo_atendimento === "domicilio" ? "em_roteiro" : "garantia",
+      // Já nasce aprovado (sem custo): na oficina segue direto para o reparo
+      status: origem.tipo_atendimento === "domicilio" ? "em_roteiro" : "aprovada",
       defeito_relatado: defeito,
       diagnostico: origem.diagnostico,
       servico_executado: null,
@@ -970,7 +1000,7 @@ async function abrirRetornoGarantiaImpl(osOrigemId: string, formData: FormData) 
 
   await supabase.from("os_status_historico").insert({
     os_id: nova!.id,
-    status: origem.tipo_atendimento === "domicilio" ? "em_roteiro" : "garantia",
+    status: origem.tipo_atendimento === "domicilio" ? "em_roteiro" : "aprovada",
     observacao: `Retorno em garantia aberto — referência ${numeroFmt}`,
   });
 
@@ -1025,10 +1055,6 @@ async function registrarPagamentoOsImpl(osId: string, formData: FormData) {
 
   if (!os) throw new Error("Ordem não encontrada.");
   if (os.status === "cancelada") throw new Error("OS cancelada.");
-  if (os.motivo_atendimento === "retorno_garantia") {
-    throw new Error("Use o check-out de campo para registrar pagamento em retorno de garantia.");
-  }
-
   const valor = parseNumForm(fd.get("valor"));
   if (valor <= 0) throw new Error("Informe um valor maior que zero.");
 
@@ -1042,10 +1068,13 @@ async function registrarPagamentoOsImpl(osId: string, formData: FormData) {
   }
 
   const { registrarPagamentoOsComHistorico } = await import("@/lib/os-pagamentos");
+  const retorno = os.motivo_atendimento === "retorno_garantia";
+  if (retorno) await garantirReceitaRetornoGarantia(supabase, osId, valor);
   await registrarPagamentoOsComHistorico(supabase, {
     osId,
     valor,
     tipo,
+    garantirReceita: !retorno,
     formaPagamento: str(fd.get("forma_pagamento")),
     observacao: str(fd.get("observacao")) ?? undefined,
     dataPagamento: dataPagamentoForm(str(fd.get("data_pagamento"))),

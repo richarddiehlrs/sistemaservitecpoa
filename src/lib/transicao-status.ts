@@ -132,17 +132,31 @@ export function validarTransicaoStatus(
 /** Resultado informado pelo técnico no check-out. */
 export type CheckoutResultado = "visita" | "servico_concluido" | "aguardando_peca" | "coletado_oficina";
 
-/** Status após check-out de visita domicílio. */
+/** Histórico do check-out com serviço feito; também indica que falta só a aprovação para concluir. */
+export const OBS_CHECKOUT_SERVICO = "Check-out: serviço executado nesta visita";
+
+/**
+ * Status após check-out de visita domicílio.
+ * Sem itens no orçamento não há o que o cliente aprovar: a avaliação fica em
+ * análise (ou aguardando peça) até o orçamento ser montado.
+ */
 export function statusPosCheckout(
   os: {
     status: StatusOS;
     aprovado: boolean;
     tipo_atendimento: string;
+    /** false = ainda não há serviço/peça com valor na OS. */
+    temOrcamento?: boolean;
+    /** Só visita: não há orçamento e a visita foi paga. */
+    visitaPaga?: boolean;
+    /** Já ficou combinada a próxima visita neste check-out. */
+    retornoAgendado?: boolean;
   },
   resultado: CheckoutResultado = "visita"
 ): StatusOS | null {
   if (os.tipo_atendimento !== "domicilio") return null;
   if (os.status !== "em_execucao") return null;
+  const semOrcamento = os.temOrcamento === false && !os.aprovado;
 
   switch (resultado) {
     case "coletado_oficina":
@@ -151,11 +165,13 @@ export function statusPosCheckout(
     case "aguardando_peca":
       // Sem orçamento aprovado: aguarda aprovação do cliente (peça entra no orçamento).
       // Com aprovação: pedido de peça no fornecedor.
-      return os.aprovado ? "aguardando_peca" : "aguardando_aprovacao";
+      return os.aprovado || semOrcamento ? "aguardando_peca" : "aguardando_aprovacao";
     case "servico_concluido":
+      if (semOrcamento && os.visitaPaga) return "concluida";
       return os.aprovado ? "concluida" : "aguardando_aprovacao";
     case "visita":
     default:
+      if (semOrcamento) return os.retornoAgendado ? "em_roteiro" : "em_analise";
       return os.aprovado ? "aprovada" : "aguardando_aprovacao";
   }
 }
