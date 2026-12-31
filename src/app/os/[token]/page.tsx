@@ -18,6 +18,7 @@ import {
   STATUS_OS_LABEL,
 } from "@/lib/format";
 import { calcValorTotalCliente } from "@/lib/os-valores";
+import { carregarPagamentoPortal } from "@/lib/portal-pagamento";
 import { podeAprovarOrcamentoPortal } from "@/lib/portal-aprovacao";
 import { OrcamentoResumoCliente } from "@/components/orcamento-resumo-cliente";
 
@@ -56,6 +57,14 @@ export default async function PortalOsPage({
     Number(os.desconto),
     Number(os.acrescimo)
   );
+  const pagamento = await carregarPagamentoPortal(token, {
+    status: String(os.status),
+    valor_itens: Number(os.valor_itens),
+    valor_visita: Number(os.valor_visita),
+    abater_visita: Boolean(os.abater_visita),
+    desconto: Number(os.desconto),
+    acrescimo: Number(os.acrescimo),
+  });
   const podeAprovar = podeAprovarOrcamentoPortal({
     aprovado: Boolean(os.aprovado),
     status: os.status,
@@ -261,7 +270,7 @@ export default async function PortalOsPage({
 
         <PortalQrCodes
           empresaNome={empresa.nome || "Assistência Técnica"}
-          valorTotal={valorTotal}
+          pagamento={pagamento}
         />
 
         {mostrarNps && (

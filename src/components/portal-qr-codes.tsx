@@ -1,23 +1,26 @@
 import { pixCopiaCola, PIX_CHAVE_CNPJ, GOOGLE_REVIEW_URL, formatPixCnpj } from "@/lib/pix";
 import { qrImageUrl } from "@/lib/qrcode";
 import { formatCurrency } from "@/lib/format";
+import type { PagamentoPortal } from "@/lib/saldo-portal";
 import { CopiarPix } from "./copiar-pix";
 
 export function PortalQrCodes({
   empresaNome,
   cidade,
-  valorTotal,
+  pagamento,
   compact = false,
 }: {
   empresaNome: string;
   cidade?: string;
-  valorTotal?: number;
+  pagamento: PagamentoPortal;
   compact?: boolean;
 }) {
+  const saldo = pagamento.situacao === "a_pagar" ? pagamento.saldo : undefined;
+  const quitado = pagamento.situacao === "quitado";
   const pixPayload = pixCopiaCola({
     nome: empresaNome,
     cidade,
-    valor: valorTotal && valorTotal > 0 ? valorTotal : undefined,
+    valor: saldo,
   });
   const pixQr = qrImageUrl(pixPayload, compact ? 80 : 140);
   const googleQr = qrImageUrl(GOOGLE_REVIEW_URL, compact ? 80 : 140);
@@ -25,7 +28,7 @@ export function PortalQrCodes({
   if (compact) {
     return (
       <div style={{ display: "flex", gap: 6, justifyContent: "flex-end", flexWrap: "wrap" }}>
-        <QrMini img={pixQr} titulo="PIX" sub={`CNPJ ${formatPixCnpj(PIX_CHAVE_CNPJ)}`} />
+        {!quitado && <QrMini img={pixQr} titulo="PIX" sub={`CNPJ ${formatPixCnpj(PIX_CHAVE_CNPJ)}`} />}
         <QrMini img={googleQr} titulo="Avalie" sub="Google" />
       </div>
     );
@@ -36,15 +39,33 @@ export function PortalQrCodes({
       <h2 className="mb-4 font-semibold text-slate-900">Pagamento e avaliação</h2>
       <div className="grid gap-6 sm:grid-cols-2">
         <div className="flex flex-col items-center rounded-xl border border-slate-200 bg-slate-50 p-4 text-center">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={pixQr} alt="QR Code PIX" className="h-36 w-36" />
-          <p className="mt-3 font-semibold text-slate-900">Pague com PIX</p>
-          <p className="mt-1 text-xs text-slate-500">Chave CNPJ</p>
-          <p className="font-mono text-sm text-brand-700">{formatPixCnpj(PIX_CHAVE_CNPJ)}</p>
-          {valorTotal != null && valorTotal > 0 && (
-            <p className="mt-2 text-lg font-bold text-slate-900">{formatCurrency(valorTotal)}</p>
+          {quitado ? (
+            <div className="my-auto">
+              <p className="font-semibold text-green-700">Pagamento recebido</p>
+              <p className="mt-1 text-sm text-slate-600">
+                Recebemos {formatCurrency(pagamento.pago)}. Não há valor a pagar nesta ordem.
+              </p>
+            </div>
+          ) : (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={pixQr} alt="QR Code PIX" className="h-36 w-36" />
+              <p className="mt-3 font-semibold text-slate-900">Pague com PIX</p>
+              <p className="mt-1 text-xs text-slate-500">Chave CNPJ</p>
+              <p className="font-mono text-sm text-brand-700">{formatPixCnpj(PIX_CHAVE_CNPJ)}</p>
+              {pagamento.situacao === "a_pagar" ? (
+                <>
+                  <p className="mt-2 text-lg font-bold text-slate-900">{formatCurrency(pagamento.saldo)}</p>
+                  {pagamento.pago > 0 && (
+                    <p className="text-xs text-slate-500">Falta pagar. Já recebemos {formatCurrency(pagamento.pago)}.</p>
+                  )}
+                </>
+              ) : (
+                <p className="mt-2 text-xs text-slate-500">Confirme o valor com a empresa antes de pagar.</p>
+              )}
+              <CopiarPix codigo={pixPayload} />
+            </>
           )}
-          <CopiarPix codigo={pixPayload} />
         </div>
         <div className="flex flex-col items-center rounded-xl border border-slate-200 bg-slate-50 p-4 text-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
