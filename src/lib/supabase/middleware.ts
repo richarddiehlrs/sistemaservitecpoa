@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
+import type { CookiesParaGravar } from "@/lib/supabase/cookies";
 import type { Database } from "@/types/database";
 import type { Papel } from "@/lib/permissoes";
 
@@ -26,7 +27,7 @@ export async function updateSession(request: NextRequest, opts: SessionOpts = {}
         getAll() {
           return request.cookies.getAll();
         },
-        setAll(cookiesToSet) {
+        setAll(cookiesToSet: CookiesParaGravar) {
           cookiesToSet.forEach(({ name, value }) =>
             request.cookies.set(name, value)
           );

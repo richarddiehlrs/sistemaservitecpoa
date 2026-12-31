@@ -7,7 +7,7 @@ import {
   sincronizarFinanceiroOs,
   temReceitaAtivaOs,
 } from "@/lib/os-financeiro";
-import type { Database, StatusOS } from "@/types/database";
+import type { Database, StatusOS, UpdateDe } from "@/types/database";
 
 type Db = SupabaseClient<Database>;
 
@@ -242,7 +242,7 @@ export async function repararOs(supabase: Db, osId: string): Promise<ReparoResul
   const acoes: string[] = [];
   const avisos: string[] = [];
   const total = valorCalculado(row);
-  const update: Record<string, unknown> = {};
+  const update: UpdateDe<"ordens_servico"> = {};
 
   if (Math.abs(total - Number(row.valor_total)) > 0.01) {
     update.valor_total = total;

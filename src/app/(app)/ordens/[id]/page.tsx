@@ -113,15 +113,13 @@ export default async function OrdemDetalhePage({
         .order("data", { ascending: false }),
       getConfig(),
       carregarEquipamentosOs(supabase, id),
-      supabase.from("os_etapas" as never).select("id, etapa, observacao, previsao, created_at").eq("os_id", id).order("created_at"),
+      supabase.from("os_etapas").select("id, etapa, observacao, previsao, created_at").eq("os_id", id).order("created_at"),
     ]);
 
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "");
   const portalUrl = siteUrl ? `${siteUrl}/os/${os.aprovacao_token}` : "";
 
-  // @ts-expect-error relação embutida
   const cliente = os.clientes;
-  // @ts-expect-error relação embutida
   const equip = os.equipamentos;
   const equips = equipamentosOs.length > 0 ? equipamentosOs : equip ? [equip] : [];
 
@@ -169,7 +167,7 @@ export default async function OrdemDetalhePage({
     );
   const ehOficina = os.tipo_atendimento === "oficina";
   const retornoGarantia = isRetornoGarantia(os);
-  const abrirRetorno = podeAbrirRetornoGarantia(os as never);
+  const abrirRetorno = podeAbrirRetornoGarantia(os);
   const fimGarantia = dataFimGarantiaOs(os);
   const podeAbrirRetornoGarantiaBtn =
     !ehTecnico && temPermissao(profile.papel, "ordens_editar") && abrirRetorno.ok;
@@ -424,17 +422,17 @@ export default async function OrdemDetalhePage({
             )}
 
           <LinhaTempoOs
-            etapas={(etapasOs || []) as unknown as EtapaRegistrada[]}
+            etapas={etapasOs || []}
             disponiveis={etapasDisponiveis({
               status: os.status as StatusOS,
               aprovado: Boolean(os.aprovado),
-              local: ((os as { local_equipamento?: string }).local_equipamento ?? "cliente") as LocalEquipamento,
+              local: (os.local_equipamento ?? "cliente") as LocalEquipamento,
               tipoAtendimento: os.tipo_atendimento,
             })}
-            local={((os as { local_equipamento?: string }).local_equipamento ?? "cliente") as LocalEquipamento}
+            local={(os.local_equipamento ?? "cliente") as LocalEquipamento}
             action={registrarEtapaOs.bind(null, id)}
             agendarEntrega={
-              os.status === "concluida" && (os as { local_equipamento?: string }).local_equipamento === "oficina"
+              os.status === "concluida" && os.local_equipamento === "oficina"
                 ? agendarDevolucaoOs.bind(null, id)
                 : undefined
             }

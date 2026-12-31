@@ -18,6 +18,7 @@ import { getConfig } from "@/lib/config";
 import { checkinAgendamento, checkoutAgendamento, criarAgendamento, excluirAgendamento, reagendarVisita } from "./actions";
 import { ReagendarVisita } from "@/components/reagendar-visita";
 import { EMPRESA } from "@/lib/utils";
+import type { Agendamento, OrdemServico } from "@/types/database";
 
 export const dynamic = "force-dynamic";
 
@@ -123,7 +124,6 @@ export default async function AgendaPage({
   const tecnicos = mapTecnicos(perfisTecnicos || []);
   const podeCheckin = temPermissao(profile.papel, "agenda_checkin");
   const osOpcoes = (osParaAgenda || []).map((o) => {
-    // @ts-expect-error relação
     const cli = o.clientes;
     return {
       id: o.id,
@@ -200,7 +200,7 @@ export default async function AgendaPage({
         </div>
       )}
 
-      {verGps && <TecnicosMapa posicoes={(posicoes || []) as never[]} />}
+      {verGps && <TecnicosMapa posicoes={posicoes || []} />}
 
       <div className="mb-4 flex items-center gap-2">
         <Link href={`/agenda?inicio=${semanaAnterior}${filtroTecnico ? `&tecnico=${filtroTecnico}` : ""}`} className="btn-secondary">
@@ -249,7 +249,7 @@ function TurnoBloco({
 }: {
   titulo: string;
   icone: ReactNode;
-  itens: Array<Record<string, unknown>>;
+  itens: AgendamentoCard[];
   podeCheckin: boolean;
   podeExcluir: boolean;
   percentualSinalPadrao: number;
@@ -275,13 +275,18 @@ function TurnoBloco({
   );
 }
 
+type AgendamentoCard = Agendamento & {
+  clientes: { nome?: string; telefone?: string | null } | null;
+  ordens_servico: Partial<OrdemServico> | null;
+};
+
 function CardAgendamento({
   a,
   podeCheckin,
   podeExcluir,
   percentualSinalPadrao,
 }: {
-  a: Record<string, unknown>;
+  a: AgendamentoCard;
   podeCheckin: boolean;
   podeExcluir: boolean;
   percentualSinalPadrao: number;
@@ -381,7 +386,7 @@ function CardAgendamento({
       {podeCheckin && !cancelado && !realizado && !reagendado && (
         <div className="mt-1">
           <CheckinButtons
-            agendamento={a as never}
+            agendamento={a}
             checkinAction={checkinAgendamento.bind(null, a.id as string)}
             checkoutAction={checkoutAgendamento.bind(null, a.id as string)}
             permitirRetorno={Boolean(a.os_id)}

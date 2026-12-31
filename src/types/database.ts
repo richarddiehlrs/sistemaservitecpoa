@@ -2,6 +2,8 @@
 // Para regenerar automaticamente:
 //   npx supabase gen types typescript --project-id SEU_ID > src/types/database.ts
 
+import type { EtapaOs } from "@/lib/etapas-os";
+
 export type TipoAtendimento = "domicilio" | "oficina";
 
 export type StatusOS =
@@ -324,7 +326,7 @@ export type OsPagamento = {
 export type OsEtapa = {
   id: string;
   os_id: string;
-  etapa: string;
+  etapa: EtapaOs;
   observacao: string | null;
   previsao: string | null;
   registrado_por: string | null;
@@ -684,6 +686,22 @@ export type Database = {
         };
         Returns: string;
       };
+      os_publica_etapas: {
+        Args: { p_token: string };
+        Returns: unknown;
+      };
+      portal_aprovar_orcamento: {
+        Args: { p_token: string; p_assinatura?: string | null; p_obs?: string | null };
+        Returns: unknown;
+      };
+      registrar_nps_portal: {
+        Args: { p_token: string; p_nota: number; p_comentario?: string | null };
+        Returns: unknown;
+      };
+      resolver_os_escaneamento: {
+        Args: { p_numero?: number | null; p_id?: string | null };
+        Returns: string | null;
+      };
       sincronizar_financeiro_retorno_garantia: {
         Args: { p_os_id: string; p_observacao?: string | null };
         Returns: boolean;
@@ -692,3 +710,8 @@ export type Database = {
     Enums: Record<string, never>;
   };
 };
+
+type Tabelas = Database["public"]["Tables"];
+/** Campos aceitos ao inserir/atualizar uma tabela — use no lugar de Record<string, unknown>. */
+export type InsertDe<T extends keyof Tabelas> = Tabelas[T]["Insert"];
+export type UpdateDe<T extends keyof Tabelas> = Tabelas[T]["Update"];

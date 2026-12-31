@@ -38,7 +38,7 @@ export default async function ProdutividadePage({
   const config = await getConfig();
 
   const [{ data: perfis }, { data: ordens }, { data: agenda }] = await Promise.all([
-    supabase.from("profiles").select("id, nome, email").eq("papel", "tecnico").eq("ativo", true).order("nome"),
+    supabase.from("profiles").select("id, nome, email, papel, ativo").eq("papel", "tecnico").eq("ativo", true).order("nome"),
     supabase
       .from("ordens_servico")
       .select("id, numero, tecnico, tecnico_id, valor_total, custo_total, status, data_abertura")

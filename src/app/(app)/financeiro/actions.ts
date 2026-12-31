@@ -84,7 +84,7 @@ export async function criarLancamento(formData: FormData): Promise<ActionResult>
         data_competencia: competencia,
         data_vencimento: addMeses(vencimento, i),
         data_pagamento: pago ? hoje : null,
-        status: pago ? "pago" : "pendente",
+        status: pago ? ("pago" as const) : ("pendente" as const),
         forma_pagamento: forma,
         observacoes,
       };
@@ -308,7 +308,7 @@ export async function gerarDespesasDoMes(formData: FormData): Promise<ActionResu
         valor: r.valor,
         data_competencia: inicio,
         data_vencimento: `${mes}-${String(Math.min(r.dia_vencimento, ultimoDia)).padStart(2, "0")}`,
-        status: "pendente",
+        status: "pendente" as const,
         recorrencia_id: r.id,
         observacoes: "Despesa fixa do mês",
       }));

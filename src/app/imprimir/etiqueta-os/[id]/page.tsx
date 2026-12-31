@@ -36,9 +36,7 @@ export default async function ImprimirEtiquetaOsPage({
   ]);
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "");
 
-  // @ts-expect-error relação embutida
   const cliente = os.clientes;
-  // @ts-expect-error relação embutida
   const equip = os.equipamentos;
 
   return (
@@ -49,7 +47,7 @@ export default async function ImprimirEtiquetaOsPage({
         cliente={cliente}
         equip={equip}
         equips={equips}
-        empresaNome={config.empresa_nome || "ServitecPoa"}
+        empresaNome={config.nome}
         siteUrl={siteUrl}
       />
     </>

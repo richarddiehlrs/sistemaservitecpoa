@@ -46,7 +46,6 @@ async function fallbackEquipamentoPrincipal(supabase: Db, osId: string): Promise
     .eq("id", osId)
     .single();
 
-  // @ts-expect-error relação embutida
   const equip = os?.equipamentos as Equipamento | null;
   return equip ? [equip] : [];
 }
@@ -98,7 +97,7 @@ function str(v: unknown): string {
 export async function resolverEquipamentosOs(
   supabase: Db,
   clienteId: string,
-  json: string,
+  json: string | null,
   /** Recebe os ids dos equipamentos criados agora (para desfazer se a OS falhar). */
   novos?: string[]
 ): Promise<string[]> {

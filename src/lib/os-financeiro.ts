@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { calcReceitaFaturamentoOs, calcValorTotalCliente } from "@/lib/os-valores";
 import { hojeYmdLocal } from "@/lib/format";
 import { isRetornoGarantia } from "@/lib/os-garantia";
-import type { Database } from "@/types/database";
+import type { Database, InsertDe } from "@/types/database";
 
 type Db = SupabaseClient<Database>;
 
@@ -293,7 +293,7 @@ export async function criarReceitaPendenteOs(supabase: Db, osId: string): Promis
       catCusto?.id ?? null
     );
   } else {
-    const linhas: Record<string, unknown>[] = [
+    const linhas: InsertDe<"lancamentos_financeiros">[] = [
       {
         tipo: "receita",
         descricao: `Receita ${numeroFmt}`,

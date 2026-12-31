@@ -424,7 +424,6 @@ export default async function DashboardPage() {
           <ul className="space-y-1 text-sm text-orange-950">
             {garantiaExpirando.map((o) => {
               const dias = diasRestantesGarantia(o);
-              // @ts-expect-error relação
               const nome = o.clientes?.nome as string | undefined;
               return (
                 <li key={o.id} className="flex flex-wrap items-center justify-between gap-2">
@@ -489,7 +488,6 @@ export default async function DashboardPage() {
                           {formatNumeroOS(os.numero)}
                         </Link>
                       </td>
-                      {/* @ts-expect-error relação */}
                       <td>{os.clientes?.nome ?? "-"}</td>
                       <td>{formatDate(os.data_abertura)}</td>
                       <td><StatusBadge status={os.status} /></td>
@@ -529,7 +527,6 @@ export default async function DashboardPage() {
                       Ver ordem de serviço →
                     </Link>
                   )}
-                  {/* @ts-expect-error relação */}
                   {a.clientes?.nome && <p className="text-xs text-slate-500">{a.clientes.nome}</p>}
                   {a.endereco && (
                     <p className="flex items-start gap-1 text-xs text-slate-400">

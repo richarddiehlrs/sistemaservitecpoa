@@ -24,7 +24,6 @@ export type OsViaPrintData = {
     data_aprovacao?: string | null;
     tecnico?: string | null;
     defeito_relatado?: string | null;
-    acompanhia?: string | null;
     acompanha?: string | null;
     estado_aparelho?: string | null;
     diagnostico?: string | null;
@@ -42,25 +41,25 @@ export type OsViaPrintData = {
     cliente_ausente_registrado_at?: string | null;
   };
   cliente?: {
-    nome?: string;
-    cpf_cnpj?: string;
-    telefone?: string;
-    logradouro?: string;
-    numero?: string;
-    complemento?: string;
-    bairro?: string;
-    cidade?: string;
-    uf?: string;
-    cep?: string;
+    nome?: string | null;
+    cpf_cnpj?: string | null;
+    telefone?: string | null;
+    logradouro?: string | null;
+    numero?: string | null;
+    complemento?: string | null;
+    bairro?: string | null;
+    cidade?: string | null;
+    uf?: string | null;
+    cep?: string | null;
   } | null;
   clienteNome?: string;
   equip?: {
-    tipo?: string;
-    marca?: string;
-    modelo?: string;
-    numero_serie?: string;
-    voltagem?: string;
-    cor?: string;
+    tipo?: string | null;
+    marca?: string | null;
+    modelo?: string | null;
+    numero_serie?: string | null;
+    voltagem?: string | null;
+    cor?: string | null;
   } | null;
   /** Lista completa de equipamentos (prioridade sobre equip/equipamentoTexto). */
   equips?: EquipamentoResumo[];
@@ -224,7 +223,7 @@ export function OsViaPrint(props: OsViaPrintData) {
       {/* Defeito / diagnóstico */}
       <div className="via-campos">
         {os.defeito_relatado && <CampoLinha titulo="Defeito relatado" valor={os.defeito_relatado} />}
-        {(os.acompanha || os.acompanhia) && <CampoLinha titulo="Acompanha" valor={(os.acompanha || os.acompanhia)!} />}
+        {os.acompanha && <CampoLinha titulo="Acompanha" valor={os.acompanha} />}
         {os.estado_aparelho && <CampoLinha titulo="Estado do aparelho" valor={os.estado_aparelho} />}
         {os.diagnostico && <CampoLinha titulo="Diagnóstico" valor={os.diagnostico} />}
         {os.servico_executado && <CampoLinha titulo="Serviço executado" valor={os.servico_executado} />}

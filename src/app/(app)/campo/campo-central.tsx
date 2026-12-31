@@ -56,7 +56,7 @@ export async function CampoCentral() {
         <StatCard title="OS em campo" value={String(osCampo?.length || 0)} icon={<Wrench className="h-5 w-5" />} />
       </div>
 
-      <TecnicosMapa posicoes={(posicoes || []) as never[]} />
+      <TecnicosMapa posicoes={posicoes || []} />
 
       {/* Equipe */}
       <div className="card mb-6 p-4">
@@ -119,9 +119,7 @@ export async function CampoCentral() {
                   </p>
                   <p className="text-xs text-slate-500">
                     Téc.: {a.tecnico || "—"}
-                    {/* @ts-expect-error relação */}
                     {a.clientes?.nome && ` • ${a.clientes.nome}`}
-                    {/* @ts-expect-error relação */}
                     {a.clientes?.telefone && ` • ${formatTelefone(a.clientes.telefone)}`}
                   </p>
                   {a.endereco && (
@@ -171,7 +169,6 @@ export async function CampoCentral() {
                         {formatNumeroOS(o.numero)}
                       </Link>
                     </td>
-                    {/* @ts-expect-error relação */}
                     <td>{o.clientes?.nome || "—"}</td>
                     <td>{o.tecnico || "—"}</td>
                     <td><StatusBadge status={o.status} /></td>

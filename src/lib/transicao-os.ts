@@ -5,7 +5,7 @@ import { cancelarLancamentosOs, sincronizarFinanceiroConclusaoOs } from "@/lib/o
 import { notificarMudancaStatusOs, notificarWhatsAppClienteSugerido } from "@/lib/notificacoes";
 import { eventoAutoPorStatus } from "@/lib/mensagens-cliente";
 import { validarTransicaoStatus } from "@/lib/transicao-status";
-import type { Database, StatusOS } from "@/types/database";
+import type { Database, StatusOS, UpdateDe } from "@/types/database";
 
 type Db = SupabaseClient<Database>;
 
@@ -29,7 +29,7 @@ export type TransicaoOsOpts = {
   /** Pula validação da matriz (check-in, check-out, portal interno). */
   sistema?: boolean;
   papel?: Papel;
-  extras?: Record<string, unknown>;
+  extras?: UpdateDe<"ordens_servico">;
 };
 
 /** Único ponto de mudança de status — histórico, agenda, financeiro e notificações. */
@@ -78,15 +78,15 @@ export async function transicionarStatusOs(supabase: Db, opts: TransicaoOsOpts) 
     }
   }
 
-  const update: Record<string, unknown> = { status: opts.status, ...opts.extras };
+  const update: UpdateDe<"ordens_servico"> = { status: opts.status, ...opts.extras };
 
   if (opts.status === "concluida") update.data_conclusao = new Date().toISOString();
   if (opts.status === "entregue") {
     update.data_entrega = new Date().toISOString();
-    if (fechando || !(osAntes as { data_conclusao?: string | null }).data_conclusao) {
+    if (fechando || !osAntes.data_conclusao) {
       update.data_conclusao = new Date().toISOString();
     }
-    const local = (osAntes as { local_equipamento?: string }).local_equipamento;
+    const local = osAntes.local_equipamento;
     if (local === "oficina" || local === "transito") update.local_equipamento = "entregue";
   }
   // Reabrir: sai do faturamento até ser concluída de novo (pagamentos ficam)
@@ -126,7 +126,6 @@ export async function transicionarStatusOs(supabase: Db, opts: TransicaoOsOpts) 
     !opts.skipNotificacao &&
     NOTIFICAR_STATUS.includes(opts.status)
   ) {
-    // @ts-expect-error relação embutida
     const clienteNome = osAntes.clientes?.nome as string | undefined;
     notificarMudancaStatusOs({
       osId: opts.osId,
