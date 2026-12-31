@@ -73,9 +73,9 @@ export type OrdemServico = {
   prioridade: "baixa" | "normal" | "alta" | "urgente";
   data_abertura: string;
   data_previsao: string | null;
-  local_equipamento?: "cliente" | "oficina" | "transito" | "entregue";
-  etapa_atual?: string | null;
-  etapa_em?: string | null;
+  local_equipamento: "cliente" | "oficina" | "transito" | "entregue";
+  etapa_atual: string | null;
+  etapa_em: string | null;
   data_conclusao: string | null;
   data_entrega: string | null;
   valor_visita: number;
@@ -87,8 +87,8 @@ export type OrdemServico = {
   valor_aprovado: number | null;
   forma_pagamento: string | null;
   garantia_dias: number;
-  motivo_atendimento?: "normal" | "retorno_garantia";
-  os_origem_id?: string | null;
+  motivo_atendimento: "normal" | "retorno_garantia";
+  os_origem_id: string | null;
   observacoes: string | null;
   turno: "manha" | "tarde" | "dia" | null;
   custo_total: number;
@@ -100,6 +100,7 @@ export type OrdemServico = {
   cliente_ausente_registrado_at: string | null;
   observacao_cliente_ausente: string | null;
   observacao_aprovacao: string | null;
+  encerrada_corte_em: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -116,9 +117,9 @@ export type Configuracao = {
   termo_garantia: string | null;
   politica_os: string | null;
   msg_whatsapp: string | null;
-  comissao_percent: number | null;
-  percentual_sinal_padrao: number | null;
-  financeiro_inicio?: string | null;
+  comissao_percent: number;
+  percentual_sinal_padrao: number;
+  financeiro_inicio: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -149,7 +150,7 @@ export type OsAnexo = {
   url: string;
   path: string | null;
   descricao: string | null;
-  momento: "antes" | "depois" | "cliente_ausente" | "outro";
+  momento: "antes" | "depois" | "cliente_ausente" | "outro" | null;
   created_at: string;
 };
 
@@ -161,7 +162,7 @@ export type OsItem = {
   quantidade: number;
   valor_unitario: number;
   custo_unitario: number;
-  subtotal: number;
+  subtotal: number | null;
   created_at: string;
 };
 
@@ -202,7 +203,7 @@ export type Agendamento = {
   tecnico: string | null;
   tecnico_id: string | null;
   endereco: string | null;
-  status: "agendado" | "confirmado" | "em_atendimento" | "realizado" | "cancelado";
+  status: "agendado" | "confirmado" | "em_atendimento" | "realizado" | "cancelado" | "reagendado";
   observacoes: string | null;
   checkin_at: string | null;
   checkout_at: string | null;
@@ -211,6 +212,9 @@ export type Agendamento = {
   checkin_lng: number | null;
   checkout_lat: number | null;
   checkout_lng: number | null;
+  motivo_reagendamento: string | null;
+  reagendado_para: string | null;
+  reagendado_de: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -424,44 +428,168 @@ export type AlertaDispensadoDb = {
   dispensado_em: string;
 };
 
-type Row<T> = T;
-type Insert<T> = Partial<T>;
-type Update<T> = Partial<T>;
+/** Chave estrangeira do banco: é o que dá tipo a selects como `clientes(nome)`. */
+type Rel<Nome extends string, Coluna extends string, Tabela extends string, UmParaUm extends boolean = false> = {
+  foreignKeyName: Nome;
+  columns: [Coluna];
+  isOneToOne: UmParaUm;
+  referencedRelation: Tabela;
+  referencedColumns: ["id"];
+};
 
-type TableDef<T> = {
-  Row: Row<T>;
-  Insert: Insert<T>;
-  Update: Update<T>;
-  Relationships: [];
+type Relacao = Rel<string, string, string, boolean>;
+
+/** `Obrigatorias`: colunas NOT NULL sem valor padrão, exigidas no insert. */
+type TableDef<T, Obrigatorias extends keyof T, Relacoes extends Relacao[] = []> = {
+  Row: T;
+  Insert: Partial<T> & Pick<T, Obrigatorias>;
+  Update: Partial<T>;
+  Relationships: Relacoes;
 };
 
 export type Database = {
   public: {
     Tables: {
-      clientes: TableDef<Cliente>;
-      equipamentos: TableDef<Equipamento>;
-      ordens_servico: TableDef<OrdemServico>;
-      os_itens: TableDef<OsItem>;
-      os_equipamentos: TableDef<OsEquipamento>;
-      os_status_historico: TableDef<OsStatusHistorico>;
-      categorias_financeiras: TableDef<CategoriaFinanceira>;
-      lancamentos_financeiros: TableDef<LancamentoFinanceiro>;
-      agendamentos: TableDef<Agendamento>;
-      push_subscriptions: TableDef<PushSubscription>;
-      posicoes_tecnico: TableDef<PosicaoTecnico>;
-      configuracoes: TableDef<Configuracao>;
-      profiles: TableDef<Profile>;
-      servicos_catalogo: TableDef<ServicoCatalogo>;
-      os_anexos: TableDef<OsAnexo>;
-      despesas_recorrentes: TableDef<DespesaRecorrente>;
-      metas_faturamento: TableDef<MetaFaturamento>;
-      os_pagamentos: TableDef<OsPagamento>;
-      contas_financeiras: TableDef<ContaFinanceira>;
-      os_etapas: TableDef<OsEtapa>;
-      extrato_importacoes: TableDef<ExtratoImportacao>;
-      extrato_transacoes: TableDef<ExtratoTransacao>;
-      notificacoes: TableDef<Notificacao>;
-      preferencias_alertas: TableDef<PreferenciasAlertas>;
+      clientes: TableDef<Cliente, "nome">;
+      equipamentos: TableDef<
+        Equipamento,
+        "cliente_id" | "tipo",
+        [
+          Rel<"equipamentos_cliente_id_fkey", "cliente_id", "clientes">,
+        ]
+      >;
+      ordens_servico: TableDef<
+        OrdemServico,
+        "cliente_id",
+        [
+          Rel<"ordens_servico_cliente_id_fkey", "cliente_id", "clientes">,
+          Rel<"ordens_servico_equipamento_id_fkey", "equipamento_id", "equipamentos">,
+          Rel<"ordens_servico_os_origem_id_fkey", "os_origem_id", "ordens_servico">,
+          Rel<"ordens_servico_tecnico_id_fkey", "tecnico_id", "profiles">,
+        ]
+      >;
+      os_itens: TableDef<
+        OsItem,
+        "os_id" | "descricao",
+        [
+          Rel<"os_itens_os_id_fkey", "os_id", "ordens_servico">,
+        ]
+      >;
+      os_equipamentos: TableDef<
+        OsEquipamento,
+        "os_id" | "equipamento_id",
+        [
+          Rel<"os_equipamentos_equipamento_id_fkey", "equipamento_id", "equipamentos">,
+          Rel<"os_equipamentos_os_id_fkey", "os_id", "ordens_servico">,
+        ]
+      >;
+      os_status_historico: TableDef<
+        OsStatusHistorico,
+        "os_id" | "status",
+        [
+          Rel<"os_status_historico_os_id_fkey", "os_id", "ordens_servico">,
+        ]
+      >;
+      categorias_financeiras: TableDef<CategoriaFinanceira, "nome" | "tipo">;
+      lancamentos_financeiros: TableDef<
+        LancamentoFinanceiro,
+        "tipo" | "descricao" | "valor",
+        [
+          Rel<"lancamentos_financeiros_categoria_id_fkey", "categoria_id", "categorias_financeiras">,
+          Rel<"lancamentos_financeiros_cliente_id_fkey", "cliente_id", "clientes">,
+          Rel<"lancamentos_financeiros_os_id_fkey", "os_id", "ordens_servico">,
+        ]
+      >;
+      agendamentos: TableDef<
+        Agendamento,
+        "titulo" | "data",
+        [
+          Rel<"agendamentos_cliente_id_fkey", "cliente_id", "clientes">,
+          Rel<"agendamentos_os_id_fkey", "os_id", "ordens_servico">,
+          Rel<"agendamentos_reagendado_de_fkey", "reagendado_de", "agendamentos">,
+          Rel<"agendamentos_tecnico_id_fkey", "tecnico_id", "profiles">,
+        ]
+      >;
+      push_subscriptions: TableDef<
+        PushSubscription,
+        "user_id" | "endpoint" | "p256dh" | "auth",
+        [
+          Rel<"push_subscriptions_user_id_fkey", "user_id", "profiles">,
+        ]
+      >;
+      posicoes_tecnico: TableDef<
+        PosicaoTecnico,
+        "user_id" | "lat" | "lng",
+        [
+          Rel<"posicoes_tecnico_agendamento_id_fkey", "agendamento_id", "agendamentos">,
+        ]
+      >;
+      configuracoes: TableDef<Configuracao, never>;
+      profiles: TableDef<Profile, "id">;
+      servicos_catalogo: TableDef<ServicoCatalogo, "descricao">;
+      os_anexos: TableDef<
+        OsAnexo,
+        "os_id" | "url",
+        [
+          Rel<"os_anexos_os_id_fkey", "os_id", "ordens_servico">,
+        ]
+      >;
+      despesas_recorrentes: TableDef<
+        DespesaRecorrente,
+        "descricao",
+        [
+          Rel<"despesas_recorrentes_categoria_id_fkey", "categoria_id", "categorias_financeiras">,
+        ]
+      >;
+      metas_faturamento: TableDef<MetaFaturamento, "ano" | "mes">;
+      os_pagamentos: TableDef<
+        OsPagamento,
+        "tipo" | "valor",
+        [
+          Rel<"os_pagamentos_conta_id_fkey", "conta_id", "contas_financeiras">,
+          Rel<"os_pagamentos_extrato_tx_fkey", "extrato_transacao_id", "extrato_transacoes">,
+          Rel<"os_pagamentos_lancamento_id_fkey", "lancamento_id", "lancamentos_financeiros">,
+          Rel<"os_pagamentos_os_id_fkey", "os_id", "ordens_servico">,
+        ]
+      >;
+      contas_financeiras: TableDef<ContaFinanceira, "nome">;
+      os_etapas: TableDef<
+        OsEtapa,
+        "os_id" | "etapa",
+        [
+          Rel<"os_etapas_os_id_fkey", "os_id", "ordens_servico">,
+        ]
+      >;
+      extrato_importacoes: TableDef<
+        ExtratoImportacao,
+        "conta_id" | "formato",
+        [
+          Rel<"extrato_importacoes_conta_id_fkey", "conta_id", "contas_financeiras">,
+        ]
+      >;
+      extrato_transacoes: TableDef<
+        ExtratoTransacao,
+        "conta_id" | "data" | "valor" | "chave",
+        [
+          Rel<"extrato_transacoes_conta_id_fkey", "conta_id", "contas_financeiras">,
+          Rel<"extrato_transacoes_importacao_id_fkey", "importacao_id", "extrato_importacoes">,
+          Rel<"extrato_transacoes_lancamento_id_fkey", "lancamento_id", "lancamentos_financeiros">,
+        ]
+      >;
+      notificacoes: TableDef<
+        Notificacao,
+        "user_id" | "tipo" | "titulo" | "mensagem",
+        [
+          Rel<"notificacoes_user_id_fkey", "user_id", "profiles">,
+        ]
+      >;
+      preferencias_alertas: TableDef<
+        PreferenciasAlertas,
+        "user_id",
+        [
+          Rel<"preferencias_alertas_user_id_fkey", "user_id", "profiles", true>,
+        ]
+      >;
     };
     Views: {
       vw_dre: {
@@ -471,6 +599,7 @@ export type Database = {
           tipo: "receita" | "despesa";
           total: number;
         };
+        Relationships: [];
       };
       vw_fluxo_caixa: {
         Row: {
@@ -478,6 +607,7 @@ export type Database = {
           tipo: "receita" | "despesa";
           total: number;
         };
+        Relationships: [];
       };
     };
     Functions: {
