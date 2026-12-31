@@ -399,8 +399,9 @@ Emissão direta no emissor nacional (Sefin Nacional), com o certificado A1 da em
 - **Quem emite:** admin e atendente, no cartão **Nota fiscal de serviço** da OS. Dados fiscais, certificado e a troca entre teste e produção: só admin, em **Configurações > Nota fiscal**.
 - **Modo teste:** é o padrão (ambiente de produção restrita da Receita). Notas de teste não têm valor e não contam no total da OS.
 - **Valor sugerido:** faturamento da OS sem as peças (item 14.01 da LC 116: peça paga ICMS). Sem orçamento aprovado, sugere só a visita. A soma das notas não passa do total da OS.
+- **Descrição sugerida:** o campo **Serviço executado** da OS; se estiver vazio, os serviços do orçamento. Dá para editar antes de emitir.
 - **Sem resposta:** se a conexão cair, a nota fica em andamento e a OS não aceita outra. **Conferir** pergunta à Receita se a nota existe e, se não existir, reenvia a mesma, sem duplicar.
-- **Certificado:** criptografado (AES-256-GCM) com `NFSE_CHAVE`; só o servidor lê. A nota continua guardada se a OS for excluída.
+- **Certificado:** criptografado (AES-256-GCM) com `NFSE_CHAVE` ou, sem ela, com uma chave derivada de `VAPID_PRIVATE_KEY` (as duas só existem na Vercel, nunca no banco); só o servidor lê. Se a chave usada mudar, é preciso enviar o certificado de novo. A nota continua guardada se a OS for excluída.
 - **Limites atuais:** Simples Nacional (ME/EPP e MEI), serviço prestado em Porto Alegre, sem retenção de ISS. Não emite nota de produto (NF-e).
 - **IBS/CBS:** ME/EPP passa a informar em serviços a partir de 01/03/2027 (Ato Conjunto RFB/CGIBS 27/2026); o sistema bloqueia a emissão se faltarem os códigos.
 
