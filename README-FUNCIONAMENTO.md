@@ -22,6 +22,8 @@ flowchart TB
     Agenda
     Campo
     Financeiro
+    Conciliacao
+    Resultados
     DRE
     Relatorios
   end
@@ -35,7 +37,7 @@ flowchart TB
     PG[(PostgreSQL)]
     Auth[Auth]
     Storage[Storage fotos]
-    RT[Realtime notificações]
+    RT[Realtime notificações e telas]
   end
 
   erp --> PG
@@ -63,8 +65,10 @@ A matriz de permissões está em `src/lib/permissoes.ts`. O middleware (`src/mid
 
 **Regras importantes:**
 - Financeiro (lançar, pagar, editar) exige permissão `financeiro` (admin e atendente).
-- Técnico pode criar/editar OS e fazer check-in, mas não acessa financeiro nem DRE.
-- Exclusão de OS e manutenção de órfãos exigem `ordens_excluir` (admin/atendente).
+- Técnico pode criar/editar OS, fazer check-in, reagendar visita e lançar despesa de campo, mas não acessa as telas de financeiro nem DRE.
+- Quando o técnico abre uma OS, ele é sempre o responsável.
+- Exclusão de OS, exclusão de cliente e manutenção exigem `ordens_excluir` (**só admin**).
+- O banco repete essas regras com RLS: esconder um botão na tela não é a única proteção.
 
 ---
 
@@ -91,25 +95,39 @@ Ao criar ou editar uma OS:
 4. **Domicílio:** técnico, data e turno obrigatórios → agenda criada/atualizada automaticamente (`src/lib/agenda-os.ts`).
 5. **Oficina:** sem agenda obrigatória; após salvar, abre impressão da etiqueta QR.
 
-**Edição com financeiro já lançado:** `sincronizarFinanceiroOs` atualiza valores de receita/custo **pendentes** quando a OS é editada.
+**Edição com financeiro já lançado:** `sincronizarFinanceiroOs` atualiza os valores da receita e do custo da OS aprovada. Se o total mudar depois da aprovação, a aprovação é desfeita e a OS volta para `aguardando_aprovacao`. A mudança é recusada se já houver pagamento parcial.
+
+OS concluída, entregue ou cancelada só pode ser editada pelo admin.
 
 ### 3.3 Mudança de status (motor unificado)
 
-**Arquivo:** `src/lib/transicao-os.ts`
+**Arquivos:** `src/lib/transicao-os.ts` · `src/lib/transicao-status.ts`
 
-Toda transição relevante passa por `transicionarStatusOs`, que executa em sequência:
+`transicionarStatusOs` executa em sequência:
 
-1. Atualiza `ordens_servico` (inclui `aprovado` + `data_aprovacao` quando status = `aprovada`).
-2. Insere linha em `os_status_historico`.
-3. Sincroniza agenda (`sincronizarAgendaStatusOs`).
-4. Se `aprovada` → cria receita e custo **pendentes** no financeiro (`criarReceitaPendenteOs`).
-5. Notifica admin, atendente e técnico (`notificarMudancaStatusOs`).
+1. Ao concluir (ou entregar direto), lança ou atualiza a receita no financeiro. Se isso falhar, o status não muda.
+2. Atualiza `ordens_servico`, com datas de conclusão e entrega.
+3. Insere linha em `os_status_historico`.
+4. Sincroniza a agenda (`sincronizarAgendaStatusOs`).
+5. Se `cancelada`, cancela os lançamentos da OS sem pagamento (despesas de campo ficam).
+6. Notifica admin, atendente e técnico, e sugere a mensagem de WhatsApp.
 
-**Origens da transição:**
-- ERP: alteração manual de status na OS.
-- Portal: RPC `os_aprovar` (aprovação do cliente).
-- Campo: check-in do técnico → `em_execucao` com histórico e notificação.
-- Check-out: apenas registra observação no histórico (status da OS não muda automaticamente).
+**Quem pode mudar o quê:**
+
+| Quem | Regra |
+|------|-------|
+| Admin e atendente | Qualquer status. A tela separa "Próximo passo" de "Corrigir para" e mostra os efeitos antes de confirmar |
+| Técnico | Só as transições de campo. Conclusão e cliente ausente têm fluxo próprio |
+| Sistema | Check-in, check-out, etapas e reagendamento, com matriz própria |
+
+**Efeitos para saber:**
+- Há no máximo **uma receita ativa por OS**.
+- Reabrir uma OS concluída limpa a data de conclusão: ela sai do faturamento até ser concluída de novo.
+- Lançamento com dinheiro recebido ou pago **nunca** é cancelado pela mudança de status.
+- Reativar uma OS cancelada já aprovada reaproveita a receita, sem duplicar.
+- Pedir peça sem orçamento aprovado leva a OS para `aguardando_aprovacao`.
+
+A aprovação tem caminho próprio: `executarAprovacaoOs` (`src/lib/aprovacao-os.ts`) no ERP e a função `portal_aprovar_orcamento` no portal.
 
 ### 3.4 Cliente ausente
 
@@ -117,10 +135,11 @@ Toda transição relevante passa por `transicionarStatusOs`, que executa em sequ
 2. Registra ausência com foto obrigatória (`registrarClienteAusente`).
 3. Status → `cliente_ausente`; notificação urgente para admin/atendente.
 4. Portal exibe bloco com foto, assinatura do técnico e observação.
+5. Equipe usa **Reagendar visita** (seção 6.4); a OS volta para `em_roteiro`.
 
 ### 3.5 Exclusão
 
-`excluirOrdem` chama `limparDadosVinculadosOs` (`src/lib/limpar-os.ts`): remove agendamentos, lançamentos financeiros, itens, histórico, anexos e fotos no Storage antes de apagar a OS.
+`excluirOrdem` chama `limparDadosVinculadosOs` (`src/lib/limpar-os.ts`): remove fotos, lançamentos financeiros (com os pagamentos deles) e agendamentos; itens e histórico saem junto com a OS. Só o admin pode excluir. O banco bloqueia a exclusão se houver pagamento **conciliado** com o extrato.
 
 ### 3.6 Retorno em garantia
 
@@ -138,6 +157,29 @@ Fluxo integrado (não reutiliza a mesma linha financeira do serviço original):
 Alertas: Dashboard lista OS com garantia expirando em até 15 dias (`DIAS_AVISO_GARANTIA`).
 
 Portal: banner “Retorno em garantia” + número da OS original (migration `0034_portal_retorno_garantia.sql`).
+
+---
+
+### 3.7 Linha do tempo por etapas
+
+**Arquivos:** `src/lib/etapas-os.ts` · `src/lib/etapas-os-servidor.ts` · migration `0040`
+
+O status diz em que fase a OS está; a **etapa** registra o marco do atendimento, com data, observação e, em alguns casos, previsão. A tela só oferece as etapas que fazem sentido no momento.
+
+| Etapa | Efeito no status | Local do aparelho |
+|-------|------------------|-------------------|
+| Coletado para a oficina | `em_analise` ou `aprovada`; se a OS já aguarda aprovação ou peça, não muda | Oficina |
+| Recebido na oficina | Não muda | Oficina |
+| Diagnóstico concluído | `aguardando_aprovacao`, se ainda não aprovada | Não muda |
+| Peça solicitada | `aguardando_peca` | Não muda |
+| Peça recebida | `aprovada` ou `em_analise` | Não muda |
+| Reparo iniciado | `em_execucao` | Não muda |
+| Em testes | Não muda | Não muda |
+| Pronto | `concluida` | Não muda |
+| Saiu para entrega | Não muda | Em trânsito |
+| Entregue | `entregue` | Devolvido ao cliente |
+
+Um aparelho coletado em visita aparece no painel da oficina **sem mudar o tipo da OS**.
 
 ---
 
@@ -160,11 +202,12 @@ sequenceDiagram
   T->>S: Diagnóstico, itens, assinaturas
   A->>S: Status aguardando_aprovacao
   C->>S: Portal aprova orçamento
-  S->>S: Receita + custo pendentes
   S->>A: Notificação os_aprovada
   S->>T: Notificação "pode executar"
-  T->>S: Conclui serviço
-  A->>S: Registrar pagamento no financeiro
+  T->>S: Check-out: serviço concluído
+  S->>S: Receita + custo no financeiro
+  T->>S: Pagamento no check-out (opcional)
+  A->>S: Registrar saldo no financeiro
 ```
 
 ### 4.2 Oficina
@@ -172,8 +215,9 @@ sequenceDiagram
 1. OS tipo **oficina** → status inicial `em_analise`.
 2. Impressão automática da **etiqueta QR** (100×50 mm).
 3. Equipamento identificado via `/escanear` ou busca global.
-4. Acompanhamento no **Painel** (grade 12×14 por posição).
+4. Etapas registradas na linha do tempo (seção 3.7) e acompanhamento no **Painel**.
 5. Alertas de **oficina parada** quando OS fica parada em análise/peça por X dias.
+6. Aparelho pronto: agendar a devolução e registrar **Entregue**.
 
 ### 4.3 Portal do cliente
 
@@ -182,13 +226,16 @@ sequenceDiagram
 | Funcionalidade | Detalhe |
 |----------------|---------|
 | Dados da OS | Cliente, equipamento, defeito, diagnóstico, orçamento |
-| Acompanhamento | `PortalAcompanhamento` — jornada visual + histórico detalhado |
-| Aprovação | Assinatura opcional + RPC `os_aprovar` |
-| Pós-aprovação | Receita/custo automáticos + notificações |
-| QR PIX / Google | Pagamento e avaliação |
+| Acompanhamento | `PortalAcompanhamento` — jornada visual resumida |
+| Linha do tempo | `PortalLinhaTempo` — etapas da seção 3.7. O histórico interno, com observações, **não** aparece |
+| Aprovação | Assinatura opcional + RPC `portal_aprovar_orcamento` |
+| Pós-aprovação | Notificações. A receita só nasce na conclusão (seção 5.2) |
+| QR PIX / Google | Pagamento (com botão de copiar o código) e avaliação |
+| NPS | Nota e comentário, com a OS concluída ou entregue |
+| Retorno | Próxima visita agendada e aviso de retorno em garantia |
 | Impressão | `/imprimir/portal/[token]` — dados completos, assinaturas, empresa |
 
-**Dados públicos:** função SQL `os_publica` (migrations `0012`, `0015`).
+**Dados públicos:** função SQL `os_publica` (ajustada em várias migrations até a `0034`) e `os_publica_etapas` (`0040`).
 
 ---
 
@@ -211,55 +258,64 @@ Usada em: formulário da OS, detalhe, portal, impressão e lançamentos.
 
 ### 5.2 Integração OS → Financeiro
 
-**Arquivo:** `src/lib/os-financeiro.ts`
+**Arquivos:** `src/lib/os-financeiro.ts` · `src/lib/aprovacao-os.ts`
 
 | Evento | O que acontece no financeiro |
 |--------|------------------------------|
-| Cliente **aprova** no portal | **Não** gera receita (apenas registra aprovação — receita na conclusão) |
-| Status → **aprovada** no ERP | Idem — receita na conclusão do serviço |
-| **Conclusão** do serviço (check-out) | RPC `criar_receita_os_interno` — faturamento bruto; pagamento opcional no check-out |
-| **Retorno garantia** concluído | RPC `sincronizar_financeiro_retorno_garantia` — só custo + receita manual |
-| **Lançar receita** manual na OS | Receita (pendente ou paga) + custo sempre **pendente** |
-| **Editar OS** com lançamentos | Sincroniza valores dos títulos pendentes |
+| Cliente aprova no **portal** | **Não** gera receita. Só registra a aprovação |
+| Aprovação feita no **ERP** pela equipe | Cria receita e custo de peças **pendentes** ("a receber") |
+| Visita paga no check-out, ou sinal com orçamento aprovado | Registra o pagamento e cria a receita, se ainda não existir |
+| **Conclusão** do serviço (check-out, etapa "Pronto" ou status) | Cria a receita, se faltar, ou atualiza a existente. Nunca duplica |
+| **Retorno em garantia** concluído | RPC `sincronizar_financeiro_retorno_garantia` — só custo; receita é manual |
+| **Editar OS** aprovada | Atualiza os valores dos títulos (seção 3.2) |
+| **Cancelar OS** | Cancela os lançamentos da OS sem pagamento. Despesas de campo ficam |
+
+> **Título e resultado são coisas diferentes.** A receita pode existir como "a receber" antes da conclusão, mas só entra no faturamento, na DRE e na meta quando o serviço é **concluído** (seção 5.5).
 
 **Regra de negócio:** recebimento do cliente e pagamento ao fornecedor são **independentes**. Marcar receita como "paga" não marca o custo de peças como pago.
 
+**Visita abatida:** entra como pagamento e não reduz o faturamento. Exemplo: serviço de R$ 300 com visita de R$ 80 já paga gera receita de R$ 300 e saldo de R$ 220.
+
 **Proteções:**
-- Não permite duplicar lançamento na mesma OS (código + índice único na migration `0016`).
-- OS cancelada ou com valor zero não pode ser lançada.
-- `lancarFinanceiro` exige permissão `financeiro`.
+- Índice único no banco impede duas receitas ativas na mesma OS (migration `0016`).
+- `lancarFinanceiro` (lançamento manual) exige permissão `financeiro`.
 
-### 5.3 Métricas: lucro bruto e lucro líquido
-
-**Arquivo:** `src/lib/metricas-financeiras.ts`
-
-| Métrica | Fórmula |
-|---------|---------|
-| **Receita** | Soma de lançamentos tipo receita |
-| **Custo direto** | Peças e serviços (`custo_pecas`, `custo_servico`) |
-| **Lucro bruto** | Receita − Custo direto |
-| **Despesas operacionais** | Aluguel, salários, campo, admin, impostos, etc. |
-| **Lucro líquido** | Lucro bruto − Despesas operacionais |
-| **Prejuízo (garantia)** | Custo dos retornos − receita paga nos retornos (`calcPrejuizoGarantiaPeriodo`) |
-
-**Dois regimes:**
+### 5.3 Os dois regimes
 
 | Regime | Base | Onde aparece |
 |--------|------|--------------|
-| **Competência** | `valor` nominal por `data_competencia` | DRE, cards "Faturamento" no Financeiro |
-| **Caixa** | `valor_pago` por `data_pagamento` | Dashboard "Recebido no mês", fluxo de caixa |
+| **Competência** | Data de conclusão da OS, ou data de competência dos demais lançamentos | DRE, Resultados e metas, faturamento e lucro do Dashboard |
+| **Caixa** | Cada pagamento, na data em que ocorreu | Fluxo de caixa, "Recebido no mês", conciliação |
 
-### 5.4 Pagamentos e parciais
+Os cards do Financeiro (`/financeiro`) e dos Relatórios (`/relatorios`) usam `metricas-financeiras.ts`, que soma os lançamentos pela data de competência deles. Por isso podem diferir da DRE quando há OS aprovada e ainda não concluída.
 
-**Arquivo:** `src/lib/financeiro.ts` · `src/app/(app)/financeiro/actions.ts`
+**Prejuízo (garantia)** = custo dos retornos − receita paga nos retornos (`calcPrejuizoGarantiaPeriodo`).
 
-- **Valor devido** = `valor + juros + multa`
-- **Saldo em aberto** = devido − `valor_pago`
-- Status: `pendente` → `parcial` → `pago` (ou `cancelado`)
+### 5.4 Livro de pagamentos
 
-### 5.5 DRE
+**Tabela:** `os_pagamentos` · migration `0037`
 
-**Rota:** `/dre` — regime de **competência**, agrupa por `grupo_dre` das categorias:
+Cada recebimento ou pagamento é **uma linha**, com ou sem OS: data, valor, taxa, forma, conta e tipo (visita, sinal, saldo, parcial, baixa ou outro).
+
+- `valor_pago`, situação, data de pagamento e valor líquido do lançamento são **calculados pelo banco** a partir dessas linhas. Editar ou excluir um pagamento refaz a conta.
+- **Valor devido** = `valor + juros + multa`. **Saldo em aberto** = devido − `valor_pago`.
+- Situação: `pendente` → `parcial` → `pago` (ou `cancelado`).
+- O banco recusa pagamento maior que o saldo e pagamento em lançamento cancelado.
+- Admin e atendente editam qualquer pagamento não conciliado. O técnico só edita o que ele mesmo lançou, no mesmo dia.
+- Pagamento conciliado não muda de valor, data ou conta, nem é excluído, sem antes desfazer a conciliação.
+
+**Contas** (`/financeiro/contas`): banco, maquininha e caixa. Cada conta tem formas de pagamento padrão, que preenchem a conta do pagamento. A `0037` cria Bradesco, InfinitePay e Caixa.
+
+### 5.5 Resultado e DRE
+
+**Arquivos:** `src/lib/resultado.ts` · `src/lib/resultado-dados.ts` · **Rotas:** `/dre` e `/resultados`
+
+DRE, Resultados e metas e Dashboard usam **a mesma regra**:
+
+- Receita e custo de peças da OS entram na **data de conclusão**. OS com receita e ainda não concluída aparece como "a realizar".
+- Se houver peça comprada em campo ligada à OS, vale o **custo real**, no lugar do custo do orçamento.
+- Taxas da maquininha entram como despesa financeira, na data do recebimento.
+- Demais lançamentos entram pela data de competência. Cancelados ficam de fora.
 
 ```
 Receita bruta
@@ -271,13 +327,61 @@ Receita bruta
 (=) Resultado líquido
 ```
 
+**Metas:** definidas por mês em `/resultados`, que mostra quanto falta, quanto falta por dia e a projeção no ritmo atual.
+
 ### 5.6 Despesas de campo
 
-Técnico lança em `/campo` → entra no financeiro como despesa `origem: campo`, status `pendente`, categoria operacional. **Não** entra automaticamente no `custo_total` da OS — aparece como despesa operacional no lucro líquido.
+**Arquivos:** `src/components/despesa-campo-app.tsx` · `src/lib/fila-offline.ts` · migration `0039`
+
+1. A despesa é lançada no celular com categoria, valor, forma, foto do comprovante, km, litros e OS opcional.
+2. Entra no financeiro **já paga** (`origem: campo`), na conta escolhida ou na conta padrão da forma de pagamento, e segue para a conciliação.
+3. Peça ligada a uma OS conta como custo daquela OS. As demais entram como despesa operacional.
+4. Sem sinal, a despesa fica guardada no aparelho e é enviada depois. O identificador gerado no celular impede duplicação.
+
+O comprovante fica em área privada: só quem enviou e o financeiro podem abrir. O técnico só exclui despesa lançada por ele no mesmo dia, e nunca a já conciliada.
 
 ### 5.7 Despesas recorrentes
 
-Cadastro em `/financeiro/recorrentes`. Botão **"Gerar despesas fixas"** cria lançamentos do mês a partir das recorrentes ativas.
+Cadastro em `/financeiro/recorrentes`. A geração cria os lançamentos do mês a partir das despesas fixas ativas e pula as que já foram geradas. As ainda não geradas entram no previsto do fluxo de caixa.
+
+### 5.8 Fluxo de caixa
+
+**Arquivo:** `src/lib/fluxo-caixa.ts` · **Rota:** `/financeiro/fluxo`
+
+- **Realizado:** cada pagamento na sua data, descontada a taxa.
+- **Previsto:** títulos que vencem de hoje em diante, mais as despesas fixas ainda não geradas.
+- Títulos vencidos ficam em quadro separado, fora da projeção.
+- O saldo só aparece com o **saldo inicial** das contas informado.
+
+### 5.9 Conciliação bancária
+
+**Arquivos:** `src/lib/conciliacao.ts` · `src/lib/extrato/` · **Rota:** `/financeiro/conciliacao`
+
+1. Importar o extrato da conta em **OFX, CSV ou PDF** e conferir a prévia. Linhas já importadas são ignoradas.
+2. Conciliar cada linha com os pagamentos do sistema:
+   - **Automático:** só quando existe um único pagamento com valor exato e até 3 dias de diferença.
+   - **Sugestões:** valor e data próximos, valor menos a taxa da maquininha (até 10%) ou soma de vários pagamentos.
+3. Para o que não existe no sistema, criar o lançamento a partir da linha (ex.: tarifa) ou ignorar (ex.: transferência entre contas).
+4. Emitir o relatório mensal em `/imprimir/conciliacao`.
+
+Toda conciliação pode ser desfeita.
+
+### 5.10 Pendências e início do controle financeiro
+
+**Arquivos:** `src/lib/corte-financeiro.ts` · `src/app/(app)/financeiro/pendencias/` · migration `0041`
+
+**Pendências** (`/financeiro/pendencias`) trata títulos vencidos em lote: dar baixa no que já foi pago, ou encerrar o que não será cobrado. Encerrar cancela o título sem pagamento e reduz o parcial ao valor já pago.
+
+**Início do controle financeiro** é uma data em Configurações. Títulos vencidos antes dela não entram em Pendências, no "a receber" do Dashboard nem no previsto e nos vencidos do fluxo. O histórico continua consultável.
+
+**Encerrar OS antigas** (`/manutencao/encerrar-antigas`, só admin) fecha em lote as OS ainda abertas de antes dessa data:
+
+| Opção | Status | Receita |
+|-------|--------|---------|
+| Já foi feita | `entregue` | Sem pagamento: cancelada. Com pagamento parcial: reduzida ao valor pago |
+| Não foi feita | `cancelada` | Igual |
+
+Nenhum pagamento é criado ou apagado.
 
 ---
 
@@ -288,6 +392,8 @@ Cadastro em `/financeiro/recorrentes`. Botão **"Gerar despesas fixas"** cria la
 - Criada/atualizada automaticamente para OS **domicílio** (`sincronizarAgendamentoOs`).
 - Visualização semanal por técnico e turno (manhã/tarde).
 - Status da agenda sincroniza com status da OS.
+- Status da visita: `agendado`, `confirmado`, `em_atendimento`, `realizado`, `cancelado` e `reagendado`.
+- A devolução de um aparelho pronto pode ser agendada pela OS (admin e atendente).
 
 ### 6.2 Check-in / Check-out
 
@@ -296,13 +402,46 @@ Cadastro em `/financeiro/recorrentes`. Botão **"Gerar despesas fixas"** cria la
 | Ação | Agenda | OS | GPS |
 |------|--------|-----|-----|
 | Check-in | `em_atendimento` | `em_execucao` + histórico + notificação | Salva posição |
-| Check-out | `realizado` | Histórico "visita finalizada" | Atualiza posição |
+| Check-out | `realizado` | Depende do resultado (abaixo) | Atualiza posição |
+
+Se o usuário negar a localização, o check-in e o check-out seguem sem GPS. O técnico só pode ter uma visita em atendimento por vez.
+
+**Resultado do check-out em OS de domicílio:**
+
+| Resultado | Com orçamento aprovado | Sem aprovação |
+|-----------|------------------------|---------------|
+| Visita/diagnóstico | `aprovada` | `aguardando_aprovacao` |
+| Serviço concluído | `concluida` | `aguardando_aprovacao` |
+| Aguardando peça | `aguardando_peca` | `aguardando_aprovacao` |
+| Coletado para a oficina | `aprovada` | `em_analise` |
+
+No check-out o técnico também pode registrar a visita paga, o sinal ou o saldo. Nos resultados visita e aguardando peça, pode agendar o retorno; sem data de retorno, a OS fica sem visita marcada.
 
 ### 6.3 Campo (`/campo`)
 
-**Técnico:** visitas do dia, OS atribuídas, despesas, GPS, pull-to-refresh.
+**Técnico:** visitas do dia, atalhos, pendências, despesas, GPS, pull-to-refresh. As OS ficam em **Minhas OS** (`/campo/ordens`), em abas.
 
-**Central (admin/atendente):** mapa com posição dos técnicos, equipe, atendimentos do dia.
+**Central (admin/atendente):** mapa com posição dos técnicos, equipe, atendimentos do dia, ordens em campo.
+
+### 6.4 Reagendamento de visita
+
+**Arquivos:** `src/lib/reagendamento.ts` · `src/app/(app)/agenda/actions.ts` · migration `0043`
+
+Disponível no campo, na agenda e na OS, para visita ainda não finalizada:
+
+1. Escolher o motivo, a nova data (não pode ser no passado) e o turno.
+2. A visita original vira `reagendado`, com o motivo e a nova data.
+3. Uma nova visita é criada, com o mesmo técnico.
+4. A OS recebe a nova data e uma linha no histórico. Se estava em execução ou com cliente ausente, volta para `em_roteiro`.
+5. Abre a prévia do WhatsApp para avisar o cliente.
+
+Pela OS também é possível reagendar quando não há visita pendente, como depois de um cliente ausente.
+
+### 6.5 Mensagens de WhatsApp
+
+**Arquivo:** `src/lib/mensagens-cliente.ts`
+
+O sistema monta o texto (orçamento, visita, técnico a caminho, peça, retorno, conclusão, avaliação, etapas, cobrança) e mostra uma **prévia editável**. Nada é enviado sozinho: a pessoa abre o WhatsApp e envia. O modelo de Configurações vale só para "Avisar status atual".
 
 ---
 
@@ -323,6 +462,8 @@ Gerados por `src/lib/notificacoes.ts` via `SUPABASE_SERVICE_ROLE_KEY`:
 | `despesa_campo` | Despesa de campo lançada | Admin, atendente |
 
 Atualização em tempo real via Supabase Realtime + polling a cada 60s.
+
+As **telas** também se atualizam sozinhas quando OS, etapas, pagamentos, lançamentos ou agenda mudam (`atualizacao-tempo-real.tsx`, migration `0042`).
 
 ### 7.2 Alertas operacionais (consulta ao vivo)
 
@@ -352,7 +493,9 @@ Visão operacional em tempo real:
 | Metade | Visualização | Status agrupados |
 |--------|--------------|------------------|
 | **Domicílio** | Kanban por coluna | Análise, orçamento, roteiro, peça, ausente, garantia, concluído |
-| **Oficina** | Grade 12×14 | Cores por status na posição da bancada |
+| **Oficina** | Grade 12×14 e lista da bancada | Cores por status, etapa atual e dias parado |
+
+A oficina inclui aparelhos coletados em visita e aparelhos prontos aguardando entrega.
 
 Configuração em `src/lib/painel-atendimento.ts`.
 
@@ -362,10 +505,11 @@ Configuração em `src/lib/painel-atendimento.ts`.
 
 | Rota | Conteúdo |
 |------|----------|
-| `/imprimir/os/[id]` | 2 vias A4 (cliente + empresa), QR portal, PIX, assinaturas |
+| `/imprimir/os/[id]` | 2 vias A4 (cliente + empresa), acompanhamento resumido, QR portal, PIX, assinaturas |
 | `/imprimir/portal/[token]` | Via do cliente com dados completos |
 | `/imprimir/etiqueta-os/[id]` | Etiqueta 100×50 mm com QR |
 | `/imprimir/recibo/[id]` | Recibo de pagamento |
+| `/imprimir/conciliacao` | Relatório mensal da conciliação |
 
 Componente compartilhado: `src/components/os-via-print.tsx`.
 
@@ -378,25 +522,28 @@ Componente compartilhado: `src/components/os-via-print.tsx`.
 | Clientes | `/clientes` | Cadastro, equipamentos, histórico de OS |
 | Catálogo | `/catalogo` | Serviços/peças pré-cadastrados para incluir na OS |
 | Usuários | `/usuarios` | Papéis admin/atendente/técnico |
-| Configurações | `/configuracoes` | Empresa, logo, termos, comissão, WhatsApp |
-| Manutenção | `/manutencao` | Limpar agendamentos e lançamentos órfãos |
+| Configurações | `/configuracoes` | Empresa, logo, termos, comissão, WhatsApp, percentual de sinal, início do controle financeiro |
+| Manutenção | `/manutencao` | Reparar OS inconsistentes, limpar órfãos, encerrar OS antigas |
+| Produtividade | `/relatorios/produtividade` | Visitas, OS concluídas e comissão por técnico |
 | Escanear | `/escanear` | Abrir OS pelo QR da etiqueta |
 
 ---
 
 ## 11. Banco de dados — migrations
 
-Execute no Supabase **na ordem**. As três últimas são essenciais para as integrações recentes:
+A lista completa, da `0001` à `0043`, está no [README.md](./README.md#configurar-o-supabase). Elas são executadas **à mão** no SQL Editor do Supabase, na ordem; o deploy na Vercel não faz isso.
 
-| # | Arquivo | O que adiciona |
-|---|---------|----------------|
-| 15 | `0015_portal_print.sql` | `os_publica` com cliente, equipamento e assinaturas completos |
-| 16 | `0016_financeiro_integridade.sql` | Anti-duplicação OS, views DRE/fluxo corrigidas, `valor_pago` em quitados |
-| 17 | `0017_alertas_os_status.sql` | Preferência `os_status` separada de `os_nova` |
-| 18 | `0018_os_aprovar_idempotente.sql` | `os_aprovar` idempotente (sem histórico duplicado) |
-| 19 | `0019_rls_financeiro_papel.sql` | RLS financeiro por papel (admin/atendente vs técnico) |
+O que deixa de funcionar sem as mais recentes:
 
-**Regras de workflow (Fase B):** matriz de transições em `transicao-status.ts`; check-out avança OS; cancelamento cancela lançamentos; OS finalizada bloqueada para edição (exceto admin).
+| Migration | Depende dela |
+|-----------|--------------|
+| `0037` | Livro de pagamentos, contas e conciliação |
+| `0038` | Técnico cadastrar equipamento ao abrir a OS |
+| `0039` | Despesas de campo pelo celular |
+| `0040` | Etapas da OS, coleta e painel da oficina |
+| `0041` | Início do controle financeiro e encerramento de OS antigas |
+| `0042` | Atualização automática das telas |
+| `0043` | Reagendamento de visita |
 
 ---
 
@@ -406,13 +553,26 @@ Execute no Supabase **na ordem**. As três últimas são essenciais para as inte
 |---------|------------------|
 | `os-valores.ts` | Fórmula do total do cliente |
 | `os-financeiro.ts` | Receita/custo automáticos, sync na edição |
-| `metricas-financeiras.ts` | Lucro bruto, líquido, margens |
-| `transicao-os.ts` | Motor de mudança de status |
+| `metricas-financeiras.ts` | Cards do Financeiro e dos Relatórios |
+| `transicao-os.ts` · `transicao-status.ts` | Motor e regras de mudança de status |
+| `aprovacao-os.ts` | Aprovação e reaprovação do orçamento |
+| `etapas-os.ts` | Linha do tempo da OS |
+| `reagendamento.ts` | Motivos de reagendamento |
+| `resultado.ts` | Regra única de resultado e metas |
+| `fluxo-caixa.ts` | Realizado e previsto |
+| `os-pagamentos.ts` | Pagamentos da OS |
+| `conciliacao.ts` · `extrato/` | Conciliação e leitura de extrato |
+| `corte-financeiro.ts` | Encerramento de OS antigas |
+| `fila-offline.ts` | Despesas sem sinal |
+| `mensagens-cliente.ts` | Textos de WhatsApp |
+| `pix.ts` | PIX copia e cola (chave da empresa fixa no arquivo) |
+| `reparar-os.ts` | Diagnóstico e reparo de OS inconsistentes |
+| `action-result.ts` | Padrão de retorno das ações do servidor |
 | `agenda-os.ts` | OS ↔ agenda |
 | `notificacoes.ts` | Eventos + push |
 | `limpar-os.ts` | Exclusão em cascata |
 | `permissoes.ts` | Matriz de acesso |
-| `portal-visita.tsx` | Timeline do portal (`PortalAcompanhamento`) |
+| `portal-visita.tsx` · `portal-linha-tempo.tsx` (em `components/`) | Acompanhamento e etapas no portal |
 
 ---
 
@@ -420,11 +580,11 @@ Execute no Supabase **na ordem**. As três últimas são essenciais para as inte
 
 Sem estas, partes do sistema **silenciosamente não funcionam**:
 
-| Variável | Impacto se ausente |
+| Item | Impacto se ausente |
 |----------|-------------------|
 | `SUPABASE_SERVICE_ROLE_KEY` | Notificações de aprovação, push server-side |
-| `0014_notificacoes.sql` | Tabelas de notificações e preferências |
-| `0015`–`0017` | Portal completo, financeiro integrado, alertas de status |
+| Migrations em dia | Ver seção 11 |
+| `CRON_SECRET`, `RESEND_API_KEY` | E-mail resumo diário |
 | VAPID keys | Push no celular |
 | `NEXT_PUBLIC_SITE_URL` | QR codes, links do portal e etiquetas |
 
@@ -435,13 +595,13 @@ Sem estas, partes do sistema **silenciosamente não funcionam**:
 O ServitecPoa conecta **operação** (OS, agenda, campo), **cliente** (portal, aprovação, timeline) e **financeiro** (receita, custo, lucro) em um fluxo contínuo:
 
 1. **Abre a OS** → calcula orçamento, cria agenda (domicílio).
-2. **Cliente aprova** → financeiro nasce automaticamente (receita + custo pendentes).
-3. **Técnico executa** → check-in, assinaturas, fotos, status.
-4. **Pagamento** → registrado no financeiro (total ou parcial).
-5. **Gestão** → dashboard, DRE e relatórios mostram lucro bruto e líquido em competência e caixa.
+2. **Cliente aprova** no portal → a equipe é avisada.
+3. **Técnico executa** → check-in, assinaturas, fotos, etapas. A conclusão lança a receita e o custo.
+4. **Pagamento** → registrado no livro (visita, sinal, parcial ou saldo) e conciliado com o banco.
+5. **Gestão** → resultados e metas, DRE e fluxo de caixa mostram o lucro e o dinheiro em caixa.
 
 O sistema foi desenhado para assistência técnica real: visita abatida, custo de peça separado do recebimento, técnico no celular e cliente acompanhando pelo portal sem precisar ligar na loja.
 
 ---
 
-*Documento gerado para o repositório ServitecPoa ERP. Última revisão alinhada às migrations 0015–0017 e integrações de financeiro/alertas/portal.*
+*Última revisão: dezembro de 2026, alinhada ao código até a migration 0043. Ao mudar uma regra de negócio ou criar uma migration, atualize este documento na mesma alteração.*

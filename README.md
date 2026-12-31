@@ -14,7 +14,7 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 
 ### Clientes e equipamentos
 - Cadastro com busca de endereço por CEP (ViaCEP).
-- **Editar** e **excluir** clientes (lista e detalhe).
+- **Editar** clientes (lista e detalhe); **excluir** só o administrador.
 - Histórico de ordens de serviço e equipamentos por cliente.
 - Múltiplos equipamentos vinculados (tipo, marca, modelo, série, voltagem).
 
@@ -35,10 +35,14 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 
 **Campo e documentos:**
 - Histórico de mudanças de status.
+- **Status livre para correção:** administrador e atendente podem mudar para qualquer status; a tela mostra os efeitos antes de confirmar.
+- **Linha do tempo por etapas:** coletado, recebido na oficina, diagnóstico, peça solicitada e recebida, reparo iniciado, testes, pronto, saiu para entrega e entregue.
+- **Reagendar visita** com motivo, nova data e turno (na OS, na agenda e no campo).
+- **Retorno em garantia:** nova OS vinculada à original.
 - **Assinatura do cliente** e **assinatura do técnico** (canvas na OS).
 - **Cliente ausente:** foto comprobatória + observação (exige assinatura do técnico).
 - Fotos do equipamento (antes/depois/outro) no Storage Supabase.
-- Envio ao cliente por **WhatsApp/e-mail** com link do portal.
+- Envio ao cliente por **WhatsApp** (com prévia editável) ou **e-mail**, com link do portal.
 - **Impressão / PDF** A4 com 2 vias (cliente + empresa), QR do portal, assinaturas e bloco cliente ausente.
 - **QR PIX** (CNPJ) e **QR Google Avaliações** na OS impressa e no portal.
 
@@ -51,13 +55,13 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 
 **Gestão:**
 - Lista com filtros por status, busca e coluna de técnico.
-- **Exclusão em cascata** — remove agendamentos, lançamentos financeiros e dados vinculados.
+- **Exclusão em cascata** (só administrador) — remove agendamentos, lançamentos financeiros, pagamentos e dados vinculados. É bloqueada se houver pagamento conciliado com o banco.
 - Edição e exclusão de lançamentos no financeiro.
 
 ### Painel de atendimentos (`/painel`)
 - Visão operacional em tempo real.
 - **Metade domicílio** — kanban por status (análise, orçamento, roteiro, peça, ausente, garantia).
-- **Metade oficina** — grade 12×14 com posições coloridas por status.
+- **Metade oficina** — grade 12×14 com posições coloridas por status, e lista da bancada com etapa e dias parado. Inclui aparelhos coletados em visita e prontos aguardando entrega.
 - Link direto para cada OS; contador e legenda de status.
 
 ### Agenda
@@ -65,17 +69,21 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 - Visitas **criadas automaticamente** ao abrir/editar OS de domicílio.
 - Sincronização de status OS ↔ agenda.
 - Check-in e check-out com **GPS**.
-- **Excluir visita** na agenda.
+- **Excluir visita** na agenda (administrador e atendente).
+- **Reagendar:** a visita original fica marcada como "Reagendado" e uma nova é criada.
+- **Agendar devolução** do aparelho pronto na oficina (administrador e atendente, pela OS).
 - Filtro por técnico; link direto para a OS em cada card.
 
 ### Campo (técnicos e admin)
 
 **Técnico (`/campo`):**
-- Painel com alertas: visitas hoje, OS atrasadas, sem assinatura, sem check-in.
-- Agenda do dia com check-in/out e link para a OS.
-- Lista de ordens atribuídas (prioridade e data da visita).
+- Visitas de hoje em destaque, com check-in/out e link para a OS.
+- Atalhos: nova OS, despesa, escanear e agenda.
+- Pendências: OS atrasadas, visitas sem check-in e OS sem assinatura.
+- **Minhas OS (`/campo/ordens`)** em abas: em aberto, atrasadas, sem assinatura, cliente ausente e concluídas (30 dias).
+- Check-out com quatro resultados: visita/diagnóstico, serviço concluído, aguardando peça ou aparelho coletado para a oficina.
+- **Despesas de campo:** categoria, foto do comprovante, km, litros e OS opcional. Entram já pagas no financeiro. Sem sinal, ficam guardadas no celular e são enviadas depois, sem duplicar.
 - Compartilhamento de GPS em tempo real.
-- Despesas de campo (combustível, alimentação etc.) → financeiro pendente.
 - **Pull-to-refresh** para atualizar dados no celular.
 - Login redireciona para `/campo`.
 
@@ -87,32 +95,41 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 ### Portal público do cliente (`/os/[token]`)
 - Acompanhamento da OS sem login (token único).
 - Status da visita com etapas visuais.
-- **Timeline** com histórico de status.
+- **Linha do tempo por etapas** do atendimento. O histórico interno, com observações da equipe, não aparece para o cliente.
 - Orçamento com itens e total.
 - Aprovação do orçamento com assinatura digital → **notifica admin/atendente**.
 - Bloco **cliente ausente** com assinatura do técnico e foto.
-- **QR PIX** e **QR Google** para pagamento e avaliação.
+- **QR PIX** (com botão para copiar o código) e **QR Google** para pagamento e avaliação.
+- **Nota de satisfação (NPS)** depois do serviço concluído.
+- Aviso de retorno agendado e de retorno em garantia.
 - Impressão completa da página (`/imprimir/portal/[token]`).
 
 ### Financeiro
-- Lançamentos de receita e despesa.
+- Lançamentos de receita e despesa, com edição, cancelamento e exclusão. Lançamento com pagamento registrado não pode ser cancelado nem excluído pela tela do financeiro.
+- **Livro de pagamentos:** cada recebimento ou pagamento é uma linha, com data, conta, forma e taxa. O valor pago e a situação do título são calculados a partir dele.
 - Contas a receber e **a pagar** com vencimento, juros, multa e pagamento parcial.
+- **Contas financeiras** (`/financeiro/contas`): banco, maquininha e caixa. A forma de pagamento escolhe a conta.
+- **Conciliação bancária** (`/financeiro/conciliacao`): importa extrato OFX, CSV ou PDF, sugere correspondências e gera relatório mensal para o contador.
+- **Fluxo de caixa** (`/financeiro/fluxo`): realizado e previsto do mês, saldo e próximos meses.
+- **Pendências** (`/financeiro/pendencias`): baixa ou encerramento em lote de títulos vencidos.
+- **Despesas de campo** (`/financeiro/despesas-campo`): por categoria, custo por km e despesas sem comprovante.
+- **Despesas fixas** (`/financeiro/recorrentes`), geradas por mês sem duplicar.
+- **Início do controle financeiro:** data de corte em Configurações. Títulos vencidos antes dela não entram em pendências, no "a receber" do dashboard nem no previsto do fluxo.
 - Lançamento automático da OS (receita + custo de peças).
-- Despesas de campo do técnico (origem `campo`, status pendente).
-- Fluxo de caixa e despesas recorrentes.
-- Edição e exclusão de lançamentos.
 - Filtro de vencidos e exportação CSV.
 
-### Relatórios e DRE
-- DRE por mês ou ano (regime de competência).
-- Relatórios gerenciais (comissão por técnico, etc.).
-- Dashboard com gráficos, meta de faturamento e **badges de alerta**.
+### Resultados, relatórios e DRE
+- **Resultados e metas** (`/resultados`): meta do mês com ritmo e projeção, 12 meses de histórico, gastos por categoria, gastos do técnico e peças por OS.
+- DRE por mês ou ano (regime de competência). A receita e o custo de peças da OS entram quando o serviço é concluído.
+- Relatórios gerenciais: clientes, lucratividade, comissão por técnico e retornos em garantia.
+- **Produtividade por técnico** (`/relatorios/produtividade`).
+- Dashboard com gráficos e **badges de alerta**, usando a mesma regra de resultado da DRE.
 
 ### Catálogo, configurações e usuários
 - Catálogo de serviços e peças.
-- Configurações da empresa (logo, termos, mensagem WhatsApp, comissão).
+- Configurações da empresa (logo, termos, mensagem WhatsApp, comissão, percentual de sinal, início do controle financeiro).
 - Usuários com papéis: **admin**, **atendente**, **tecnico**.
-- **Manutenção** (`/manutencao`) — limpeza de agendamentos e lançamentos órfãos (admin).
+- **Manutenção** (`/manutencao`, só administrador) — reparo de OS inconsistentes, limpeza de agendamentos e lançamentos órfãos e **encerramento em lote de OS antigas** (`/manutencao/encerrar-antigas`).
 - Busca global (clientes, OS por número; aceita QR/código colado).
 
 ### Alertas e notificações (centro profissional)
@@ -126,7 +143,7 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 | Oficina parada (análise/peça há X dias) | Admin / atendente |
 | Aguardando aprovação do cliente | Admin / atendente |
 | Cliente ausente — reagendar | Admin / atendente |
-| Despesas de campo pendentes | Admin / atendente |
+| Despesas de campo pendentes (as do app já entram pagas) | Admin / atendente |
 | Visitas pendentes hoje | Todos |
 | Contas a receber e **a pagar** | Quem tem financeiro |
 | Meta de faturamento abaixo de 70% | Quem tem financeiro |
@@ -149,8 +166,9 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 - Marcar todas como lidas.
 - Link para configurar alertas.
 
-### PWA
-- Instalável no celular (manifest + service worker).
+### PWA e tempo real
+- As telas se atualizam sozinhas quando OS, etapas, pagamentos, lançamentos ou agenda mudam.
+- Instalável no celular, com guia para adicionar à Tela de Início no iPhone.
 - Cache network-first para uso em campo.
 - Notificações push (Web Push + VAPID) para todos os perfis.
 
@@ -161,7 +179,7 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 | Papel | Acesso principal |
 |-------|------------------|
 | **Admin** | Tudo: dashboard, painel, agenda, OS, clientes, financeiro, DRE, usuários, configurações, manutenção, central de campo, alertas |
-| **Atendente** | Operação + financeiro + relatórios + central de campo + alertas (sem usuários/config empresa) |
+| **Atendente** | Operação + financeiro + relatórios + central de campo + alertas (sem usuários, configurações da empresa, manutenção e exclusão de OS ou cliente) |
 | **Técnico** | Campo, agenda própria, OS próprias, clientes, despesas de campo, escanear OS, alertas |
 
 ---
@@ -185,7 +203,7 @@ npm install
 ## Configurar o Supabase
 
 1. Crie um projeto em https://supabase.com.
-2. No **SQL Editor**, execute as migrations **na ordem**:
+2. No **SQL Editor**, execute **todas** as migrations de `supabase/migrations/` **na ordem numérica**. O deploy na Vercel não executa migrations: quando uma atualização trouxer arquivo novo, rode-o no Supabase.
 
 | Ordem | Arquivo | Conteúdo principal |
 |-------|---------|-------------------|
@@ -196,17 +214,49 @@ npm install
 | 5 | `0005_turnos_custo.sql` | Turnos e custo nos itens |
 | 6 | `0006_status_roteiro.sql` | Status em roteiro |
 | 7 | `0007_financeiro_pro.sql` | Financeiro avançado |
-| 8 | `0008_tecnico_permissoes.sql` | Perfis, check-in, despesas campo |
+| 8 | `0008_tecnico_permissoes.sql` | Perfis, check-in, despesas de campo |
 | 9 | `0009_tecnico_gps.sql` | GPS e posições do técnico |
-| 10 | `0010_os_tecnico_assinatura.sql` | Assinatura técnico, cliente ausente |
-| 11 | `0011_integracao_tecnico.sql` | `tecnico_id` na agenda, portal |
+| 10 | `0010_os_tecnico_assinatura.sql` | Assinatura do técnico, cliente ausente |
+| 11 | `0011_integracao_tecnico.sql` | `tecnico_id` na agenda e na OS |
 | 12 | `0012_push_portal.sql` | Push subscriptions, histórico no portal |
-| 13 | `0013_tipo_atendimento.sql` | Tipo domicílio/oficina na OS (**obrigatório para painel**) |
-| 14 | `0014_notificacoes.sql` | Centro de notificações, preferências, Realtime (**obrigatório para alertas**) |
+| 13 | `0013_tipo_atendimento.sql` | Tipo domicílio/oficina na OS |
+| 14 | `0014_notificacoes.sql` | Centro de notificações, preferências, Realtime |
+| 15 | `0015_portal_print.sql` | Dados completos para impressão no portal |
+| 16 | `0016_financeiro_integridade.sql` | Uma receita ativa por OS, views financeiras corrigidas |
+| 17 | `0017_alertas_os_status.sql` | Preferência separada para mudança de status |
+| 18 | `0018_os_aprovar_idempotente.sql` | Aprovação sem histórico duplicado |
+| 19 | `0019_rls_financeiro_papel.sql` | Acesso ao financeiro por papel |
+| 20 | `0020_os_equipamentos.sql` | Vários equipamentos por OS |
+| 21 | `0021_valor_aprovado.sql` | Valor do orçamento no momento da aprovação |
+| 22 | `0022_alertas_dispensados.sql` | Botão "Limpar alertas" |
+| 23 | `0023_portal_marketing.sql` | NPS e próximo agendamento no portal |
+| 24 | `0024_correcoes_seguranca.sql` | Correções de acesso (GPS, receita, portal) |
+| 25 | `0025_rls_operacional.sql` | Acesso a OS, agenda, clientes e itens por papel |
+| 26 | `0026_rls_tecnico_atribuicao.sql` | Técnico assume OS/agenda sem responsável |
+| 27 | `0027_rls_tecnico_financeiro_equip.sql` | Lançamentos da OS do técnico e equipamentos |
+| 28 | `0028_portal_aprovacao_retorno.sql` | Aprovação do portal por função no banco |
+| 29 | `0029_financeiro_checkout_tecnico.sql` | Financeiro no check-out do técnico |
+| 30 | `0030_portal_aprovacao_sem_financeiro.sql` | Portal aprova sem gerar receita |
+| 31 | `0031_financeiro_faturamento_visita.sql` | Visita abatida não reduz o faturamento |
+| 32 | `0032_checkout_pagamento_os.sql` | Pagamento no check-out |
+| 33 | `0033_retorno_garantia.sql` | Retorno em garantia vinculado à OS original |
+| 34 | `0034_portal_retorno_garantia.sql` | Retorno em garantia no portal |
+| 35 | `0035_seguranca_plano_b.sql` | Reforço de acesso em OS, agenda e fotos |
+| 36 | `0036_financeiro_pagamentos_integrados.sql` | Visita, sinal e pagamentos parciais; percentual de sinal |
+| 37 | `0037_livro_pagamentos_conciliacao.sql` | Livro de pagamentos, contas e conciliação bancária |
+| 38 | `0038_permissoes_tecnico_equipamentos.sql` | Técnico cadastra e vincula equipamento |
+| 39 | `0039_despesas_campo_app.sql` | Despesas de campo pelo celular e comprovantes |
+| 40 | `0040_etapas_os_oficina.sql` | Etapas da OS e local do aparelho |
+| 41 | `0041_corte_financeiro.sql` | Início do controle financeiro, OS encerradas no corte |
+| 42 | `0042_realtime_operacao.sql` | Atualização das telas em tempo real |
+| 43 | `0043_reagendamento.sql` | Reagendamento de visita |
+
+   > **Banco já em uso:** faça um backup antes da `0037`. Ela alinha pagamentos antigos ao livro, remove visitas duplicadas e registra os ajustes em `financeiro_migracao_0037_log`.
 
 3. Em **Authentication → Users**, crie usuários e defina o papel em **Usuários** do sistema.
 4. Técnicos: `papel: tecnico` e `ativo: true` para aparecer no select da OS.
-5. Copie **Project URL** e **anon key** em Project Settings → API.
+5. Em **Financeiro → Contas**, informe o saldo inicial de cada conta. Sem ele, o fluxo de caixa não mostra saldo.
+6. Copie **Project URL** e **anon key** em Project Settings → API.
 
 ---
 
@@ -254,12 +304,21 @@ Acesse http://localhost:3000 — técnicos → `/campo`; demais papéis → `/da
 
 ---
 
+## Testes
+
+```bash
+npm test            # testes das regras de negócio (Vitest)
+npx tsc --noEmit    # checagem de tipos
+```
+
+---
+
 ## Deploy (Vercel)
 
 1. Importe o repositório na Vercel.
 2. Configure **todas** as variáveis de ambiente.
-3. O `vercel.json` inclui cron diário às 7h para e-mail resumo (`/api/cron/resumo-diario`).
-4. Faça **Redeploy** após alterar variáveis.
+3. O `vercel.json` inclui cron diário às 7h UTC (4h em Porto Alegre) para e-mail resumo (`/api/cron/resumo-diario`).
+4. Faça **Redeploy** após alterar variáveis. Rode as migrations novas no Supabase.
 5. No Supabase → **Authentication → URL Configuration**, adicione a URL da Vercel.
 
 ---
@@ -277,6 +336,15 @@ src/
     permissoes.ts          # Matriz admin / atendente / técnico
     agenda-os.ts           # Sincronização OS → agenda
     limpar-os.ts           # Exclusão em cascata da OS
+    etapas-os.ts           # Linha do tempo da OS
+    reagendamento.ts       # Motivos de reagendamento
+    resultado.ts           # Regra única de resultado (DRE, metas, dashboard)
+    fluxo-caixa.ts         # Realizado e previsto
+    conciliacao.ts         # Sugestões de conciliação bancária
+    extrato/               # Leitura de extrato OFX, CSV e PDF
+    fila-offline.ts        # Despesas guardadas no celular sem sinal
+    corte-financeiro.ts    # Encerramento de OS antigas
+    mensagens-cliente.ts   # Textos de WhatsApp
     push.ts                # Web Push (VAPID)
     notificacoes.ts        # Centro de notificações + push integrado
     alertas.ts             # Regras de alertas operacionais
@@ -300,6 +368,8 @@ src/
       os/[id]/             # Impressão 2 vias A4
       portal/[token]/      # Impressão portal
       etiqueta-os/[id]/    # Etiqueta oficina 100×50mm
+      recibo/[id]/         # Recibo de pagamento
+      conciliacao/         # Relatório mensal da conciliação
     (app)/
       dashboard/
       painel/              # Painel domicílio + oficina
@@ -308,11 +378,13 @@ src/
       ordens/
       clientes/
       campo/               # Técnico + central admin
-      financeiro/
+        ordens/            # Minhas OS
+      financeiro/          # contas, conciliacao, fluxo, pendencias, recorrentes, despesas-campo
+      resultados/          # Resultados e metas
       dre/
       relatorios/
       catalogo/
-      manutencao/          # Limpeza de órfãos
+      manutencao/          # Reparo de OS, órfãos e OS antigas
       usuarios/
       configuracoes/
         alertas/           # Preferências de notificações
@@ -324,23 +396,23 @@ src/
 ## Fluxos operacionais
 
 ### Domicílio
-1. Admin/atendente abre **Nova OS** → tipo **Domicílio** → técnico, data e turno.
+1. Admin/atendente abre **Nova OS** → tipo **Domicílio** → técnico, data e turno. O técnico também pode abrir OS, e fica como responsável.
 2. Visita entra na **Agenda** e no **Campo** do técnico (push se ativado).
-3. Técnico faz check-in, executa serviço, assina a OS.
-4. Cliente aprova orçamento pelo **portal** → notificação para a loja.
-5. OS concluída → **financeiro** → DRE.
+3. Técnico faz check-in, registra o diagnóstico e faz o check-out com o resultado da visita.
+4. Cliente aprova o orçamento pelo **portal** → notificação para a loja.
+5. Técnico conclui o serviço → receita no **financeiro** → **DRE** e **Resultados**.
 
 ### Oficina
-1. Abrir OS → tipo **Oficina** → impressão automática da **etiqueta QR**.
+1. Abrir OS → tipo **Oficina** → impressão automática da **etiqueta QR**. Um aparelho coletado em visita também entra na oficina, sem mudar o tipo da OS.
 2. Colar etiqueta no equipamento.
 3. Técnico/atendente **escaneia QR** (`/escanear`) → abre a OS.
-4. Acompanhar no **Painel** (grade 12×14).
-5. Alertas de oficina parada no sino e dashboard.
+4. Registrar as **etapas** na linha do tempo e acompanhar no **Painel**.
+5. Aparelho pronto → agendar a devolução → registrar **Entregue**.
 
 ### Cliente ausente
 1. Técnico assina a OS e registra ausência com foto.
 2. Admin/atendente recebe **push + notificação**.
-3. Reagendar data na edição da OS.
+3. Usar **Reagendar visita** na OS e avisar o cliente pela prévia do WhatsApp.
 
 ---
 
@@ -354,8 +426,18 @@ src/
 | `/escanear` | Abrir OS pelo QR da etiqueta |
 | `/campo` | Painel técnico ou central admin |
 | `/agenda` | Calendário semanal |
+| `/campo/ordens` | Minhas OS, em abas |
 | `/financeiro` | Receitas, despesas, vencidos |
-| `/manutencao` | Limpar dados órfãos |
+| `/financeiro/contas` | Contas e saldos iniciais |
+| `/financeiro/conciliacao` | Extrato bancário e conciliação |
+| `/financeiro/fluxo` | Fluxo de caixa |
+| `/financeiro/pendencias` | Títulos vencidos em lote |
+| `/financeiro/recorrentes` | Despesas fixas |
+| `/financeiro/despesas-campo` | Gastos lançados pelo celular |
+| `/resultados` | Resultados e metas |
+| `/dre` | DRE |
+| `/relatorios` | Relatórios gerenciais e produtividade |
+| `/manutencao` | Reparar OS, limpar órfãos, encerrar OS antigas |
 | `/configuracoes/alertas` | Preferências de notificações |
 | `/os/[token]` | Portal do cliente (público) |
 | `/imprimir/etiqueta-os/[id]` | Etiqueta QR oficina |
@@ -366,9 +448,9 @@ src/
 
 - Controle de estoque de peças.
 - NFS-e Porto Alegre (certificado A1/A3).
-- WhatsApp automático (lembrete de visita, orçamento pronto).
+- WhatsApp automático (hoje a mensagem é aberta pronta e enviada por uma pessoa).
 - Bloqueio de conclusão sem assinatura/check-out.
-- Reagendamento automático após cliente ausente.
+- Reagendamento automático após cliente ausente (hoje é manual).
 
 ---
 
