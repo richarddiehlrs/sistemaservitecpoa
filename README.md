@@ -97,7 +97,8 @@ ERP completo para assistência técnica de eletrodomésticos — **domicílio** 
 - Status da visita com etapas visuais.
 - **Linha do tempo por etapas** do atendimento. O histórico interno, com observações da equipe, não aparece para o cliente.
 - Orçamento com itens e total.
-- Aprovação do orçamento com assinatura digital → **notifica admin/atendente**.
+- Endereço completo do atendimento a domicílio enquanto a OS está em andamento; depois, só bairro e cidade.
+- Aprovação do orçamento no topo da página, com assinatura digital → **notifica admin/atendente**.
 - Bloco **cliente ausente** com assinatura do técnico e foto.
 - **QR PIX** (com botão para copiar o código) e **QR Google** para pagamento e avaliação.
 - **Nota de satisfação (NPS)** depois do serviço concluído.

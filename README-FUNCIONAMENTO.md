@@ -227,9 +227,10 @@ sequenceDiagram
 | Funcionalidade | Detalhe |
 |----------------|---------|
 | Dados da OS | Cliente, equipamento, defeito, diagnóstico, orçamento |
+| Endereço | Domicílio em andamento: endereço completo do cadastro (`carregarEnderecoPortal`). Oficina ou OS concluída: só bairro e cidade |
 | Acompanhamento | `PortalAcompanhamento` — jornada visual resumida |
 | Linha do tempo | `PortalLinhaTempo` — etapas da seção 3.7. O histórico interno, com observações, **não** aparece |
-| Aprovação | Assinatura opcional + RPC `portal_aprovar_orcamento` |
+| Aprovação | Botão no **topo** da página, com o total e os itens logo abaixo. O toque abre a confirmação, com assinatura opcional + RPC `portal_aprovar_orcamento` |
 | Pós-aprovação | Notificações. A receita só nasce na conclusão (seção 5.2) |
 | QR PIX / Google | Pagamento (com botão de copiar o código) e avaliação |
 | NPS | Nota e comentário, com a OS concluída ou entregue |
