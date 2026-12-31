@@ -11,7 +11,7 @@ import {
   type CertificadoA1,
 } from "./certificado";
 import { ClienteSefin, enderecoSefin } from "./cliente";
-import { montarCancelamento, montarDps, pendenciasFiscais, valorXml, type Tomador } from "./dps";
+import { montarCancelamento, montarDps, pendenciasFiscais, valorXml, VERSAO_ATUAL, type Tomador } from "./dps";
 
 type Banco = SupabaseClient<Database>;
 
@@ -149,7 +149,8 @@ export async function emitirNota(p: {
   usuarioId: string;
 }): Promise<ResultadoNota> {
   const db = exigirBanco();
-  const config = await carregarConfigNfse(db);
+  // O ambiente de teste só aceita a 1.02 (E1235 na 1.01). Produção usa a mesma, para valer o que foi testado.
+  const config: NfseConfig = { ...(await carregarConfigNfse(db)), versao_leiaute: VERSAO_ATUAL };
   const falta = pendenciasFiscais(config, p.cnpj, p.competencia);
   if (falta.length) throw new Error(`Falta preencher em Configurações, Nota fiscal: ${falta.join("; ")}.`);
   // Tudo o que pode falhar por cadastro vem antes de gastar um número de nota.
